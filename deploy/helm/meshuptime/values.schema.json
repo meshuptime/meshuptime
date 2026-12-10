@@ -1,0 +1,439 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "meshuptime chart values",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["image", "imagePullSecrets", "clusterDomain", "mesh", "web", "gateway", "networkPolicy", "metrics"],
+  "properties": {
+    "nameOverride": { "$ref": "#/definitions/nameOverride" },
+    "fullnameOverride": { "$ref": "#/definitions/nameOverride" },
+    "image": { "$ref": "#/definitions/image" },
+    "imagePullSecrets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": { "name": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "clusterDomain": { "type": "string", "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$" },
+    "mesh": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "replicas", "region", "zone", "ipFamily", "bootstrap", "authority", "joinToken", "bootstrapToken", "exposure",
+        "persistence", "passkeys", "trustedProxies", "config", "resources", "nodeSelector", "tolerations",
+        "affinity", "topologySpreadConstraints", "podAnnotations", "podLabels", "pdb", "startupBudgetSeconds",
+        "terminationGracePeriodSeconds"
+      ],
+      "properties": {
+        "replicas": { "type": "integer", "minimum": 1 },
+        "rolloutPartition": { "type": "integer", "minimum": 0 },
+        "region": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "zone": { "type": "string", "maxLength": 64 },
+        "ipFamily": {
+          "description": "The one address family the members listen and advertise in (dual-stack is not supported).",
+          "enum": ["IPv4", "IPv6"]
+        },
+        "bootstrap": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "joinPackage"],
+          "properties": {
+            "mode": { "enum": ["init", "join"] },
+            "joinPackage": { "$ref": "#/definitions/secretRef" }
+          }
+        },
+        "authority": { "$ref": "#/definitions/secretRef" },
+        "joinToken": { "$ref": "#/definitions/secretRef" },
+        "bootstrapToken": { "$ref": "#/definitions/secretRef" },
+        "exposure": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "loadBalancer"],
+          "properties": {
+            "mode": { "enum": ["clusterIP", "loadBalancer"] },
+            "loadBalancer": {
+              "description": "mode loadBalancer: one address per member (ips[i] is ordinal i's; at least mesh.replicas of them, all in mesh.ipFamily, checked at render), the source ranges that may reach them (required, checked at render), annotations for every member's Service, and an optional loadBalancerClass.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["ips", "sourceRanges", "annotations", "loadBalancerClass"],
+              "properties": {
+                "ips": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": { "type": "string", "anyOf": [{ "format": "ipv4" }, { "format": "ipv6" }] }
+                },
+                "sourceRanges": {
+                  "description": "CIDRs that may reach the members' load-balanced addresses (loadBalancerSourceRanges).",
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": { "$ref": "#/definitions/cidr" }
+                },
+                "annotations": { "$ref": "#/definitions/stringMap" },
+                "loadBalancerClass": { "type": "string", "maxLength": 253 }
+              }
+            }
+          }
+        },
+        "persistence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["storageClass", "size", "accessModes"],
+          "properties": {
+            "storageClass": { "type": "string" },
+            "size": { "type": "string", "allOf": [
+              { "pattern": "^([0-9]+(\\.[0-9]+)?|\\.[0-9]+)([EPTGMK]i|[EPTGMkmun]|[eE][+-]?[0-9]+)?$" },
+              { "not": { "pattern": "^0*(\\.0*)?([^0-9.]|$)" } }
+            ] },
+            "accessModes": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "enum": ["ReadWriteOnce", "ReadWriteOncePod", "ReadWriteMany", "ReadOnlyMany"] }
+            }
+          }
+        },
+        "passkeys": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rpId", "rpName", "origins"],
+          "properties": {
+            "rpId": { "type": "string", "pattern": "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$", "maxLength": 253 },
+            "rpName": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "origins": { "type": "array", "items": { "type": "string", "pattern": "^https?://[^/?#]+/?$" } }
+          }
+        },
+        "trustedProxies": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "config": {
+          "description": "Free-form server configuration (TOML keys); the server rejects unknown keys.",
+          "type": "object"
+        },
+        "resources": { "$ref": "#/definitions/resources" },
+        "nodeSelector": { "$ref": "#/definitions/stringMap" },
+        "tolerations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "key": { "type": "string" },
+              "operator": { "enum": ["Exists", "Equal"] },
+              "value": { "type": "string" },
+              "effect": { "enum": ["", "NoSchedule", "PreferNoSchedule", "NoExecute"] },
+              "tolerationSeconds": { "type": "integer" }
+            }
+          }
+        },
+        "affinity": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "nodeAffinity": { "$ref": "#/definitions/nodeAffinity" },
+            "podAffinity": { "$ref": "#/definitions/podAffinity" },
+            "podAntiAffinity": { "$ref": "#/definitions/podAffinity" }
+          }
+        },
+        "topologySpreadConstraints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["maxSkew", "topologyKey", "whenUnsatisfiable"],
+            "properties": {
+              "maxSkew": { "type": "integer", "minimum": 1 },
+              "topologyKey": { "type": "string", "minLength": 1 },
+              "whenUnsatisfiable": { "enum": ["DoNotSchedule", "ScheduleAnyway"] },
+              "labelSelector": { "$ref": "#/definitions/schedulingSelector" },
+              "matchLabelKeys": { "type": "array", "items": { "type": "string" } },
+              "minDomains": { "type": "integer", "minimum": 1 },
+              "nodeAffinityPolicy": { "enum": ["Honor", "Ignore"] },
+              "nodeTaintsPolicy": { "enum": ["Honor", "Ignore"] }
+            }
+          }
+        },
+        "podAnnotations": { "$ref": "#/definitions/stringMap" },
+        "podLabels": { "$ref": "#/definitions/stringMap" },
+        "pdb": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "maxUnavailable"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "maxUnavailable": {
+              "oneOf": [
+                { "type": "integer", "minimum": 1 },
+                { "type": "string", "pattern": "^([1-9][0-9]?|100)%$" }
+              ]
+            }
+          }
+        },
+        "startupBudgetSeconds": { "type": "integer", "minimum": 120, "multipleOf": 5 },
+        "terminationGracePeriodSeconds": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "web": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "image", "replicas", "cookieSecret", "resources", "trustedProxies"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "image": { "$ref": "#/definitions/image" },
+        "replicas": { "type": "integer", "minimum": 1 },
+        "cookieSecret": { "$ref": "#/definitions/secretRef" },
+        "trustedProxies": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/cidr" } },
+        "resources": { "$ref": "#/definitions/resources" }
+      }
+    },
+    "gateway": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "kind", "hostnames", "httpRoute", "ingress", "timeouts"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "kind": { "enum": ["httpRoute", "ingress"] },
+        "hostnames": { "type": "array", "items": { "$ref": "#/definitions/hostname" } },
+        "httpRoute": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["parentRefs", "annotations"],
+          "properties": {
+            "parentRefs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["name"],
+                "properties": {
+                  "group": { "type": "string" },
+                  "kind": { "type": "string" },
+                  "name": { "type": "string", "minLength": 1 },
+                  "namespace": { "type": "string" },
+                  "sectionName": { "type": "string" },
+                  "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
+                }
+              }
+            },
+            "annotations": { "$ref": "#/definitions/stringMap" }
+          }
+        },
+        "ingress": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["className", "annotations", "tls"],
+          "properties": {
+            "className": { "type": "string" },
+            "annotations": { "$ref": "#/definitions/stringMap" },
+            "tls": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "secretName": { "type": "string" },
+                  "hosts": { "type": "array", "items": { "$ref": "#/definitions/hostname" } }
+                }
+              }
+            }
+          }
+        },
+        "timeouts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["request"],
+          "properties": {
+            "request": { "type": "string", "pattern": "^([0-9]{1,5}(h|m|s|ms)){1,4}$" }
+          }
+        }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "flavor", "ingressFrom", "metricsFrom", "dns", "spanningCIDRs", "egress"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "flavor": { "enum": ["kubernetes", "cilium"] },
+        "ingressFrom": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "namespaceSelector": { "$ref": "#/definitions/labelSelector" },
+            "podSelector": { "$ref": "#/definitions/labelSelector" }
+          }
+        },
+        "metricsFrom": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "namespaceSelector": { "$ref": "#/definitions/labelSelector" }
+          }
+        },
+        "dns": {
+          "type": "object", "additionalProperties": false, "required": ["namespace", "podLabels"],
+          "properties": {
+            "namespace": { "type": "string", "minLength": 1, "maxLength": 63, "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" },
+            "podLabels": { "type": "object", "minProperties": 1, "additionalProperties": { "type": "string" } }
+          }
+        },
+        "spanningCIDRs": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "egress": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["allowAll"],
+          "properties": {
+            "allowAll": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "serviceMonitor"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "serviceMonitor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "interval", "labels"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "interval": { "type": "string", "pattern": "^[0-9]+(ms|s|m|h)$" },
+            "labels": { "$ref": "#/definitions/stringMap" }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "nameOverride": { "type": "string", "maxLength": 50, "pattern": "^([a-z]([-a-z0-9]*[a-z0-9])?)?$" },
+    "strings": { "type": "array", "items": { "type": "string" } },
+    "nodeRequirements": {
+      "type": "array", "items": {
+        "type": "object", "additionalProperties": false, "required": ["key", "operator"],
+        "properties": {
+          "key": { "type": "string", "minLength": 1 },
+          "operator": { "enum": ["In", "NotIn", "Exists", "DoesNotExist", "Gt", "Lt"] },
+          "values": { "$ref": "#/definitions/strings" }
+        }
+      }
+    },
+    "nodeTerm": {
+      "type": "object", "additionalProperties": false,
+      "properties": { "matchExpressions": { "$ref": "#/definitions/nodeRequirements" }, "matchFields": { "$ref": "#/definitions/nodeRequirements" } }
+    },
+    "nodeAffinity": {
+      "type": "object", "additionalProperties": false, "properties": {
+        "requiredDuringSchedulingIgnoredDuringExecution": {
+          "type": "object", "additionalProperties": false, "required": ["nodeSelectorTerms"],
+          "properties": { "nodeSelectorTerms": { "type": "array", "items": { "$ref": "#/definitions/nodeTerm" } } }
+        },
+        "preferredDuringSchedulingIgnoredDuringExecution": {
+          "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["weight", "preference"],
+            "properties": { "weight": { "type": "integer", "minimum": 1, "maximum": 100 }, "preference": { "$ref": "#/definitions/nodeTerm" } } }
+        }
+      }
+    },
+    "schedulingSelector": {
+      "type": "object", "additionalProperties": false, "properties": {
+        "matchLabels": { "$ref": "#/definitions/stringMap" },
+        "matchExpressions": { "type": "array", "items": { "$ref": "#/definitions/labelSelector/properties/matchExpressions/items" } }
+      }
+    },
+    "podTerm": {
+      "type": "object", "additionalProperties": false, "required": ["topologyKey"],
+      "properties": {
+        "topologyKey": { "type": "string", "minLength": 1 },
+        "labelSelector": { "$ref": "#/definitions/schedulingSelector" }, "namespaceSelector": { "$ref": "#/definitions/schedulingSelector" },
+        "namespaces": { "$ref": "#/definitions/strings" }, "matchLabelKeys": { "$ref": "#/definitions/strings" }, "mismatchLabelKeys": { "$ref": "#/definitions/strings" }
+      }
+    },
+    "podAffinity": {
+      "type": "object", "additionalProperties": false, "properties": {
+        "requiredDuringSchedulingIgnoredDuringExecution": { "type": "array", "items": { "$ref": "#/definitions/podTerm" } },
+        "preferredDuringSchedulingIgnoredDuringExecution": {
+          "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["weight", "podAffinityTerm"],
+            "properties": { "weight": { "type": "integer", "minimum": 1, "maximum": 100 }, "podAffinityTerm": { "$ref": "#/definitions/podTerm" } } }
+        }
+      }
+    },
+    "secretRef": {
+      "description": "An existing Secret and the key holding the value; empty existingSecret: not set.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["existingSecret", "key"],
+      "properties": {
+        "existingSecret": { "type": "string", "pattern": "^([a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$", "maxLength": 253 },
+        "key": { "type": "string", "pattern": "^[-._a-zA-Z0-9]+$" }
+      }
+    },
+    "hostname": {
+      "type": "string",
+      "pattern": "^(\\*\\.)?[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$",
+      "maxLength": 253
+    },
+    "labelSelector": {
+      "description": "A Kubernetes label selector that selects something: matchLabels, matchExpressions or both, neither empty. Leave the selector out to select nobody; an empty one would read as everyone in Kubernetes, so it is rejected.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "matchLabels": { "type": "object", "minProperties": 1, "additionalProperties": { "type": "string" } },
+        "matchExpressions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "operator"],
+            "properties": {
+              "key": { "type": "string", "minLength": 1 },
+              "operator": { "enum": ["In", "NotIn", "Exists", "DoesNotExist"] },
+              "values": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
+    "cidr": {
+      "description": "An IPv4 or IPv6 CIDR, e.g. 192.0.2.0/24 or 2001:db8::/48.",
+      "type": "string",
+      "anyOf": [
+        { "pattern": "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])/(3[0-2]|[12]?[0-9])$" },
+        { "pattern": "^[0-9a-fA-F]{0,4}(:[0-9a-fA-F]{0,4}){2,7}/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$" }
+      ]
+    },
+    "stringMap": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "quantities": {
+      "type": "object",
+      "additionalProperties": { "type": ["string", "number"] }
+    },
+    "image": {
+      "description": "A container image: repository@digest when digest is set, else repository:tag (empty tag: the chart's appVersion).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "tag", "digest", "pullPolicy"],
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string" },
+        "digest": { "type": "string", "pattern": "^(sha256:[a-f0-9]{64})?$" },
+        "pullPolicy": { "enum": ["Always", "IfNotPresent", "Never"] }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requests": { "$ref": "#/definitions/quantities" },
+        "limits": { "$ref": "#/definitions/quantities" },
+        "claims": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["name"],
+          "properties": { "name": { "type": "string", "minLength": 1 }, "request": { "type": "string" } } } }
+      }
+    }
+  }
+}

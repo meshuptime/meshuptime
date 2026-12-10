@@ -1,0 +1,61 @@
+{{- if and .Values.networkPolicy.enabled (eq .Values.networkPolicy.flavor "kubernetes") .Values.web.enabled }}
+{{- include "meshuptime.validate" . }}
+{{- $np := .Values.networkPolicy }}
+{{- $gateway := dict }}
+{{- with $np.ingressFrom.namespaceSelector }}
+{{- $_ := set $gateway "namespaceSelector" . }}
+{{- end }}
+{{- with $np.ingressFrom.podSelector }}
+{{- $_ := set $gateway "podSelector" . }}
+{{- end }}
+# The console's pods: reached on 8080 from the gateway only (kubelet probes come from the node,
+# which NetworkPolicy does not restrict). They reach the members' API and cluster DNS, never the
+# mesh's own ports; networkPolicy.egress does not apply, since the console probes nothing.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "meshuptime.fullname" . }}-web
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "meshuptime.web.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "meshuptime.web.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  {{- if $gateway }}
+  ingress:
+    - from:
+        - {{ toYaml $gateway | nindent 10 | trim }}
+      ports:
+        - protocol: TCP
+          port: 8080
+  {{- else }}
+  # networkPolicy.ingressFrom is empty: nothing may reach the console (a port-forward still can).
+  ingress: []
+  {{- end }}
+  egress:
+    # The members' API.
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "meshuptime.mesh.selectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 8080
+    # Cluster DNS: the headless Service's records.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $np.dns.namespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml $np.dns.podLabels | nindent 14 }}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+{{- end }}

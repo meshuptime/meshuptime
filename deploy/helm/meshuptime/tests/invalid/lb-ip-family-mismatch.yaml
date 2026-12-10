@@ -1,0 +1,13 @@
+# expect: mesh.exposure.loadBalancer.ips[1] 2001:db8::11 is IPv6, but mesh.ipFamily is IPv4
+# Layered over tests/values/default.yaml: the members listen and advertise in one family
+# (mesh.ipFamily), so every address must be in it.
+mesh:
+  exposure:
+    mode: loadBalancer
+    loadBalancer:
+      ips:
+        - 192.0.2.10
+        - 2001:db8::11
+        - 192.0.2.12
+      sourceRanges:
+        - 198.51.100.0/24

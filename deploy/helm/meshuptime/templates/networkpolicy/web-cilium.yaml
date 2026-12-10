@@ -1,0 +1,53 @@
+{{- if and .Values.networkPolicy.enabled (eq .Values.networkPolicy.flavor "cilium") .Values.web.enabled }}
+{{- include "meshuptime.validate" . }}
+{{- $np := .Values.networkPolicy }}
+# The Cilium form of the console's policy: reached on 8080 from the gateway only (Cilium always
+# lets the node's own traffic, the kubelet probes, in), and reaching the members' API and cluster
+# DNS, never the mesh's own ports. networkPolicy.egress does not apply: the console probes nothing.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ include "meshuptime.fullname" . }}-web
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "meshuptime.web.labels" . | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "meshuptime.web.selectorLabels" . | nindent 6 }}
+  ingress:
+    {{- if or $np.ingressFrom.namespaceSelector $np.ingressFrom.podSelector }}
+    - fromEndpoints:
+        - {{ include "meshuptime.cilium.selector" (list $np.ingressFrom.namespaceSelector $np.ingressFrom.podSelector) | nindent 10 | trim }}
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    {{- else }}
+    # networkPolicy.ingressFrom is empty: an empty rule denies every peer (a port-forward still
+    # reaches the console).
+    - {}
+    {{- end }}
+  egress:
+    # The members' API.
+    - toEndpoints:
+        - matchLabels:
+            {{- include "meshuptime.mesh.selectorLabels" . | nindent 12 }}
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # Cluster DNS: the headless Service's records.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: {{ $np.dns.namespace }}
+            {{- range $k, $v := $np.dns.podLabels }}
+            k8s:{{ $k }}: {{ $v | quote }}
+            {{- end }}
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+{{- end }}

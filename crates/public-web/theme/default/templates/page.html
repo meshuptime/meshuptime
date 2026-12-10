@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% set overall_labels = {
+  "operational": "All systems operational",
+  "degraded": "Degraded performance",
+  "partial_outage": "Partial outage",
+  "major_outage": "Major outage",
+  "maintenance": "Under maintenance",
+  "unknown": "Status unknown"
+} %}
+{% set state_labels = {
+  "operational": "Operational",
+  "degraded": "Degraded",
+  "outage": "Outage",
+  "maintenance": "Maintenance",
+  "unknown": "Unknown"
+} %}
+{% set level_labels = {
+  "operational": "Operational",
+  "degraded": "Degraded",
+  "partial_outage": "Partial outage",
+  "major_outage": "Major outage",
+  "maintenance": "Maintenance",
+  "no_data": "No data"
+} %}
+{% set update_labels = {
+  "investigating": "Investigating",
+  "identified": "Identified",
+  "monitoring": "Monitoring",
+  "resolved": "Resolved",
+  "reopened": "Reopened",
+  "scheduled": "Scheduled",
+  "cancelled": "Cancelled"
+} %}
+{% set severity_labels = {"info": "Notice", "warning": "Warning", "critical": "Critical"} %}
+{#- Update text and cards are written in place, not through macros: a macro's output is
+    captured and written again, and the engine charges its fuel for every byte each time. -#}
+{% block title %}{{ page.title }}{% endblock %}
+{% block meta %}
+{% if live and not preview %}<link rel="mu-events" href="{{ urls.events }}">
+<script src="{{ urls.assets }}/live.js" defer></script>
+<noscript><meta http-equiv="refresh" content="60"></noscript>
+{% else %}<meta http-equiv="refresh" content="60">{% endif %}
+<meta name="mu-status" content="{{ summary.status_etag }}">
+{% if not preview %}<link rel="alternate" type="application/rss+xml" href="{{ urls.feed_rss }}">
+<link rel="alternate" type="application/atom+xml" href="{{ urls.feed_atom }}">{% endif %}
+{% if page.description %}<meta name="description" content="{{ page.description }}">{% endif %}
+{% endblock %}
+{% block header %}
+<header class="masthead">
+<a class="brand" href="{{ urls.base }}"><img class="mark" src="{{ urls.assets }}/mark.svg" alt="" width="32" height="32"><span class="brand-title">{{ page.title }}</span></a>
+{% if page.home_url %}<a class="home" href="{{ page.home_url }}" rel="noopener">Back to the site</a>{% endif %}
+</header>
+{% endblock %}
+{% block main %}
+{% if page.description %}<div class="description text">{{ page.description|paragraphs }}</div>{% endif %}
+<section class="overall state-{{ summary.overall }}">
+<h1>{{ overall_labels[summary.overall] }}</h1>
+</section>
+{% if summary.announcements %}
+<section class="announcements" aria-label="Announcements">
+{% for notice in summary.announcements %}
+<article class="announcement severity-{{ notice.severity }}" id="announcement-{{ notice.id }}">
+<h2><span class="severity">{{ severity_labels[notice.severity] }}</span> {{ notice.title }}</h2>
+<div class="text">{{ notice.body|paragraphs }}</div>
+{% if notice.ends_at %}<p class="meta">Until <time datetime="{{ notice.ends_at|rfc3339 }}">{{ notice.ends_at|datetime }}</time></p>{% endif %}
+</article>
+{% endfor %}
+</section>
+{% endif %}
+{% if summary.incidents.active %}
+<section class="incidents active" aria-labelledby="active-incidents">
+<h2 id="active-incidents">Ongoing incidents</h2>
+{% for incident in summary.incidents.active %}
+<article class="incident{% if incident.impact %} impact-{{ incident.impact }}{% endif %}" id="incident-{{ incident.id }}">
+<h3>{% if not preview %}<a href="{{ urls.prefix }}/incidents/{{ incident.id }}">{{ incident.title }}</a>{% else %}{{ incident.title }}{% endif %}</h3>
+<p class="meta">
+<span class="incident-status">{{ update_labels[incident.status] }}</span>
+{% if incident.impact %}<span class="impact">{{ incident.impact|capitalize }} impact</span>{% endif %}
+<span>Started <time datetime="{{ incident.started_at|rfc3339 }}">{{ incident.started_at|datetime }}</time></span>
+{% if incident.resolved_at %}<span>Resolved <time datetime="{{ incident.resolved_at|rfc3339 }}">{{ incident.resolved_at|datetime }}</time></span>{% endif %}
+</p>
+{% if incident.components %}<p class="affected">Affects {{ incident.components|join(", ") }}</p>{% endif %}
+
+{% if incident.updates %}
+<ol class="updates">
+{% for update in incident.updates %}
+<li class="update">
+<p class="update-head"><span class="update-status">{{ update_labels[update.status] }}</span> <time datetime="{{ update.at|rfc3339 }}">{{ update.at|datetime }}</time></p>
+{% if update.message %}<div class="text">{{ update.message|paragraphs }}</div>{% endif %}
+</li>
+{% endfor %}
+</ol>
+{% endif %}
+
+</article>
+{% endfor %}
+</section>
+{% endif %}
+{% if summary.maintenance.active %}
+<section class="windows active" aria-labelledby="active-maintenance">
+<h2 id="active-maintenance">Maintenance in progress</h2>
+{% for window in summary.maintenance.active %}
+<article class="maintenance" id="maintenance-{{ window.id }}">
+<h3>{% if not preview %}<a href="{{ urls.prefix }}/incidents/{{ window.id }}">{{ window.title }}</a>{% else %}{{ window.title }}{% endif %}</h3>
+<p class="meta">
+<span class="phase">{% if window.phase == "in_progress" %}In progress{% else %}Scheduled{% endif %}</span>
+<span><time datetime="{{ window.starts_at|rfc3339 }}">{{ window.starts_at|datetime }}</time> to <time datetime="{{ window.ends_at|rfc3339 }}">{{ window.ends_at|datetime }}</time></span>
+</p>
+{% if window.components %}<p class="affected">Affects {{ window.components|join(", ") }}</p>{% endif %}
+
+{% if window.updates %}
+<ol class="updates">
+{% for update in window.updates %}
+<li class="update">
+<p class="update-head"><span class="update-status">{{ update_labels[update.status] }}</span> <time datetime="{{ update.at|rfc3339 }}">{{ update.at|datetime }}</time></p>
+{% if update.message %}<div class="text">{{ update.message|paragraphs }}</div>{% endif %}
+</li>
+{% endfor %}
+</ol>
+{% endif %}
+
+</article>
+{% endfor %}
+</section>
+{% endif %}
+{% for section in summary.sections %}
+<section class="section">
+<h2 class="section-head"><span>{{ section.name }}</span> <span class="state state-{{ section.state }}">{{ state_labels[section.state] }}</span></h2>
+<ul class="components">
+{% for component in section.components %}
+<li class="component">
+<p class="component-head"><span class="component-name">{{ component.name }}</span> <span class="state state-{{ component.state }}">{{ state_labels[component.state] }}</span></p>
+{% if component.uptime is defined %}
+<ol class="bars" aria-label="{{ component.name }}: uptime by day, the last {{ page.uptime_days }} days">
+{% for day in component.uptime.days %}<li class="bar level-{{ day.level }}" title="{{ day.date }}: {{ level_labels[day.level] }}{% if day.percent is not none %}, {{ day.percent }}%{% endif %}"><span class="visually-hidden">{{ day.date }}: {{ level_labels[day.level] }}</span></li>{% endfor %}
+</ol>
+<p class="uptime-total">{% if component.uptime.percent is none %}No data{% else %}{{ component.uptime.percent }}% uptime{% endif %} over the last {{ page.uptime_days }} days</p>
+{% endif %}
+</li>
+{% endfor %}
+</ul>
+</section>
+{% endfor %}
+{% if summary.maintenance.upcoming %}
+<section class="windows upcoming" aria-labelledby="upcoming-maintenance">
+<h2 id="upcoming-maintenance">Upcoming maintenance</h2>
+{% for window in summary.maintenance.upcoming %}
+<article class="maintenance" id="maintenance-{{ window.id }}">
+<h3>{% if not preview %}<a href="{{ urls.prefix }}/incidents/{{ window.id }}">{{ window.title }}</a>{% else %}{{ window.title }}{% endif %}</h3>
+<p class="meta">
+<span class="phase">{% if window.phase == "in_progress" %}In progress{% else %}Scheduled{% endif %}</span>
+<span><time datetime="{{ window.starts_at|rfc3339 }}">{{ window.starts_at|datetime }}</time> to <time datetime="{{ window.ends_at|rfc3339 }}">{{ window.ends_at|datetime }}</time></span>
+</p>
+{% if window.components %}<p class="affected">Affects {{ window.components|join(", ") }}</p>{% endif %}
+
+{% if window.updates %}
+<ol class="updates">
+{% for update in window.updates %}
+<li class="update">
+<p class="update-head"><span class="update-status">{{ update_labels[update.status] }}</span> <time datetime="{{ update.at|rfc3339 }}">{{ update.at|datetime }}</time></p>
+{% if update.message %}<div class="text">{{ update.message|paragraphs }}</div>{% endif %}
+</li>
+{% endfor %}
+</ol>
+{% endif %}
+
+</article>
+{% endfor %}
+</section>
+{% endif %}
+{% if summary.incidents.recent %}
+<section class="incidents recent" aria-labelledby="recent-incidents">
+<h2 id="recent-incidents">Resolved in the last 14 days</h2>
+{% for incident in summary.incidents.recent %}
+<article class="incident{% if incident.impact %} impact-{{ incident.impact }}{% endif %}" id="incident-{{ incident.id }}">
+<h3>{% if not preview %}<a href="{{ urls.prefix }}/incidents/{{ incident.id }}">{{ incident.title }}</a>{% else %}{{ incident.title }}{% endif %}</h3>
+<p class="meta">
+<span class="incident-status">{{ update_labels[incident.status] }}</span>
+{% if incident.impact %}<span class="impact">{{ incident.impact|capitalize }} impact</span>{% endif %}
+<span>Started <time datetime="{{ incident.started_at|rfc3339 }}">{{ incident.started_at|datetime }}</time></span>
+{% if incident.resolved_at %}<span>Resolved <time datetime="{{ incident.resolved_at|rfc3339 }}">{{ incident.resolved_at|datetime }}</time></span>{% endif %}
+</p>
+{% if incident.components %}<p class="affected">Affects {{ incident.components|join(", ") }}</p>{% endif %}
+
+{% if incident.updates %}
+<ol class="updates">
+{% for update in incident.updates %}
+<li class="update">
+<p class="update-head"><span class="update-status">{{ update_labels[update.status] }}</span> <time datetime="{{ update.at|rfc3339 }}">{{ update.at|datetime }}</time></p>
+{% if update.message %}<div class="text">{{ update.message|paragraphs }}</div>{% endif %}
+</li>
+{% endfor %}
+</ol>
+{% endif %}
+
+</article>
+{% endfor %}
+</section>
+{% endif %}
+{% endblock %}
+{% block footer %}
+<p class="links"><a href="{{ urls.summary_json }}">This page as JSON</a>{% if not preview %} · <a href="{{ urls.feed_rss }}">RSS</a> · <a href="{{ urls.feed_atom }}">Atom</a>{% endif %}</p>
+{% endblock %}

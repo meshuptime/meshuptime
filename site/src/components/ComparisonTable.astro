@@ -1,0 +1,46 @@
+---
+import { fields, type ComparisonRow } from '../data/comparison';
+
+interface Props {
+  rows: ComparisonRow[];
+  labelledby: string;
+}
+const { rows, labelledby } = Astro.props;
+---
+
+<div class="mu-comparison not-content">
+  <table role="table" aria-labelledby={labelledby}>
+    <thead>
+      <tr><th scope="col">Product</th>{fields.map((f) => <th scope="col">{f.label}</th>)}</tr>
+    </thead>
+    <tbody>
+      {rows.map((row) => (
+        <tr>
+          <th scope="row">{row.name}</th>
+          {fields.map((f) => <td><span class="label" aria-hidden="true">{f.short}</span><span>{row[f.key]}</span></td>)}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .mu-comparison { container-type: inline-size; }
+  table { width: 100%; table-layout: fixed; border-collapse: collapse; font: inherit; }
+  th, td { padding: .75rem .75rem .75rem 0; text-align: left; vertical-align: top; line-height: 1.45; }
+  th { font-weight: 600; }
+  th:last-child, td:last-child { padding-right: 0; }
+  tbody tr { border-bottom: 1px solid var(--sl-color-hairline, var(--line)); }
+  thead th, .label { color: var(--sl-color-gray-2, var(--muted)); font-size: .875rem; }
+  .label { display: none; }
+  @container (max-width: 38rem) {
+    /* Retain the column headings for assistive technology when the rows stack. */
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    table, tbody { display: block; }
+    tbody tr { display: grid; gap: .25rem; padding: .8rem 0; }
+    th, td { padding: 0; }
+    th[scope='row'] { margin-bottom: .125rem; }
+    td { display: grid; grid-template-columns: 5.25rem minmax(0, 1fr); gap: .5rem; }
+    .label { display: inline; }
+  }
+</style>

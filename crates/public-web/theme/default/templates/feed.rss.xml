@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>
+<title>{{ page.title }}</title><description>{{ page.description or page.title }}</description>
+<link>{{ origin }}{{ urls.base }}</link>
+<atom:link href="{{ origin }}{{ urls.feed_rss }}" rel="self" type="application/rss+xml"/>
+<lastBuildDate>{{ updated|rfc822 }}</lastBuildDate>
+{% for item in items %}<item>
+<guid isPermaLink="false">urn:uuid:{{ item.id }}</guid><title>{{ item.title }}</title>
+<link>{{ origin }}{{ urls.prefix }}/{% if item.kind == 'announcement' %}#announcement-{% else %}incidents/{% endif %}{{ item.id }}</link>
+<pubDate>{{ item.published_at|rfc822 }}</pubDate>
+<description>{{ item.text }}</description>
+</item>{% endfor %}
+</channel></rss>

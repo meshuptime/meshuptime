@@ -1,0 +1,5 @@
+# expect: joinPackage
+# Layered over tests/values/default.yaml: joining an existing mesh needs the enrollment package.
+mesh:
+  bootstrap:
+    mode: join

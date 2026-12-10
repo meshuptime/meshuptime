@@ -1,0 +1,42 @@
+{{- if .Values.web.enabled }}
+{{- include "meshuptime.validate" . }}
+{{- $f := include "meshuptime.fullname" . }}
+# The console, where the gateway (or a port-forward) reaches it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $f }}-web
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "meshuptime.web.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "meshuptime.web.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+---
+# The members' API as one A record per ready member, for the console to choose among (and stick
+# to). Members that are not ready are left out, so no console traffic reaches them.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $f }}-api-headless
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "meshuptime.mesh.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  {{- include "meshuptime.ipFamilies" . | nindent 2 }}
+  publishNotReadyAddresses: false
+  selector:
+    {{- include "meshuptime.mesh.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+{{- end }}

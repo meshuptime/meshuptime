@@ -1,0 +1,58 @@
+[package]
+name = "meshuptime-orchestrator"
+description = "Unified mesh orchestration: enrollment, the post-quantum peer protocol, the certificate authority, and Corrosion lifecycle and reconciliation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# Tests against real Corrosion processes (`cargo xtask corrosion build-patched` first).
+integration = []
+
+[dependencies]
+axum.workspace = true
+base64.workspace = true
+bytes.workspace = true
+corrosion-client = { path = "../corrosion-client" }
+futures.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+hex.workspace = true
+meshuptime-domain = { path = "../domain" }
+meshuptime-pqtls = { path = "../pqtls" }
+meshuptime-storage = { path = "../storage" }
+nix = { version = "0.32", features = ["signal", "process"] }
+rand.workspace = true
+rustls.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+time.workspace = true
+x509-parser.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+tokio-util.workspace = true
+toml.workspace = true
+tower.workspace = true
+tracing.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+meshuptime-testkit = { path = "../testkit" }
+reqwest.workspace = true
+meshuptime-storage = { path = "../storage", features = ["memory"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "managed_corrosion"
+required-features = ["integration"]

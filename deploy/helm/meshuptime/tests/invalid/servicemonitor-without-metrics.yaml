@@ -1,0 +1,6 @@
+# expect: metrics.enabled
+# Layered over tests/values/default.yaml: a ServiceMonitor scrapes the metrics Service.
+metrics:
+  enabled: false
+  serviceMonitor:
+    enabled: true

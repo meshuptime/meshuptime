@@ -1,0 +1,13 @@
+# Patterns to ignore when building packages (and when helm loads the chart directory).
+.DS_Store
+.git/
+.gitignore
+*.swp
+*.bak
+*.tmp
+*.orig
+*~
+.idea/
+.vscode/
+# The chart's own tests: golden renders, values sets, invalid values and vendored schemas.
+tests/

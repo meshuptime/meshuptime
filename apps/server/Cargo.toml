@@ -1,0 +1,81 @@
+[package]
+name = "meshuptime-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+integration = []
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "meshuptime"
+path = "src/main.rs"
+
+[dependencies]
+corrosion-client = { path = "../../crates/corrosion-client" }
+meshuptime-alerting = { path = "../../crates/alerting" }
+meshuptime-api = { path = "../../crates/api" }
+meshuptime-auth = { path = "../../crates/auth" }
+meshuptime-application = { path = "../../crates/application" }
+meshuptime-config = { path = "../../crates/config" }
+meshuptime-domain = { path = "../../crates/domain" }
+meshuptime-mesh = { path = "../../crates/mesh" }
+meshuptime-observability = { path = "../../crates/observability" }
+meshuptime-orchestrator = { path = "../../crates/orchestrator" }
+meshuptime-engine = { path = "../../crates/engine" }
+futures.workspace = true
+meshuptime-telemetry = { path = "../../crates/telemetry" }
+meshuptime-pqtls = { path = "../../crates/pqtls" }
+meshuptime-probe = { path = "../../crates/probe" }
+meshuptime-public-web = { path = "../../crates/public-web" }
+meshuptime-storage = { path = "../../crates/storage" }
+meshuptime-storage-corrosion = { path = "../../crates/storage-corrosion" }
+anyhow.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+metrics.workspace = true
+secrecy.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+clap.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+# TCP_USER_TIMEOUT on API connections (Linux).
+socket2 = { version = "0.6", features = ["all"] }
+tokio.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+opentelemetry-proto = { version = "0.33.1", default-features = false, features = ["gen-tonic-messages", "trace"] }
+prost = "0.14"
+meshuptime-testkit = { path = "../../crates/testkit" }
+meshuptime-storage = { path = "../../crates/storage", features = ["memory", "contract"] }
+nix = { version = "0.32", features = ["signal"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+tracing-subscriber.workspace = true
+
+[[test]]
+name = "live_api"
+required-features = ["integration"]
+
+[[test]]
+name = "live_auth"
+required-features = ["integration"]
+
+[[test]]
+name = "live_auth_cluster"
+required-features = ["integration"]
+
+[[test]]
+name = "orchestration"
+required-features = ["integration"]
+
+[lints]
+workspace = true

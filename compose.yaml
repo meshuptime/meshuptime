@@ -1,0 +1,75 @@
+# The admin console stack: one orchestrated node (a "mesh of one": meshuptime supervising its own
+# post-quantum Corrosion) plus Caddy serving the SPA and proxying the API on a single origin.
+# `docker compose up --build`, then see docs/admin-console.md. Settings: .env.example.
+# Images are tagged <project>-node and <project>-web (no fixed `image:`), so they never collide with the
+# `meshuptime/node:dev` that `cargo xtask image` and the cluster tooling build.
+
+name: meshuptime-console
+
+services:
+  node:
+    build:
+      context: .
+      dockerfile: deploy/docker/node.Dockerfile
+    command: ["serve", "--init", "--config", "/etc/meshuptime/config.toml"]
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 40s
+    restart: unless-stopped
+    environment:
+      MESHUPTIME__AUTH__PASSKEYS__RP_ID: ${MU_RP_ID:-localhost}
+      MESHUPTIME__AUTH__PASSKEYS__ORIGINS: ${MU_ORIGINS:-http://localhost:${WEB_PORT:-8080},http://localhost:5173}
+      MESHUPTIME__AUTH__SESSION__COOKIE_SECURE: ${MU_COOKIE_SECURE:-false}
+      MESHUPTIME__ORCHESTRATION__ADVERTISE_HOST: ${MU_NODE_IP:-10.89.0.10}
+      MESHUPTIME__HTTP__TRUSTED_PROXIES: ${MU_SUBNET:-10.89.0.0/24}
+      MESHUPTIME__STATUS_PAGES__ENABLED: "true"
+      MESHUPTIME__STATUS_PAGES__TRUSTED_PROXIES: ${MU_SUBNET:-10.89.0.0/24}
+    volumes:
+      - node-data:/var/lib/meshuptime
+      - ./deploy/compose/single-node/config.toml:/etc/meshuptime/config.toml:ro
+    networks:
+      mesh:
+        ipv4_address: ${MU_NODE_IP:-10.89.0.10}
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/docker/web.Dockerfile
+    read_only: true
+    # Caddy keeps its config autosave and storage locks here; uid 65532 matches the image's USER.
+    tmpfs:
+      - /config:uid=65532,gid=65532,mode=0700
+      - /data:uid=65532,gid=65532,mode=0700
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    environment:
+      # Where the API lives: a space-separated host:port list (one entry for a load balancer), or a DNS
+      # name whose A/AAAA records are all used. See docs/admin-console.md.
+      MU_API_UPSTREAMS: ${MU_API_UPSTREAMS:-node:8080}
+      MU_API_DNS: ${MU_API_DNS:-}
+      MU_API_PORT: ${MU_API_PORT:-8080}
+      MU_PUBLIC_UPSTREAMS: ${MU_PUBLIC_UPSTREAMS:-node:8081}
+      # Keys the sticky-session cookie; random per start when empty.
+      MU_LB_SECRET: ${MU_LB_SECRET:-}
+    depends_on:
+      node:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+      - "127.0.0.1:${STATUS_PORT:-8081}:8081"
+    networks:
+      - mesh
+
+networks:
+  mesh:
+    ipam:
+      config:
+        - subnet: ${MU_SUBNET:-10.89.0.0/24}
+
+volumes:
+  node-data:

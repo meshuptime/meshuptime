@@ -1,0 +1,47 @@
+[package]
+name = "meshuptime-public-web"
+description = "The public status page listener: server-rendered pages and summary.json from the status board, the theme, HTTP caching and per-address limits"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+# Design D14: first-party dependencies are application, domain, auth and observability only
+# (`tests/dependencies.rs` keeps it so). Public requests read the board's snapshots, never storage.
+[dependencies]
+meshuptime-application = { path = "../application" }
+meshuptime-auth = { path = "../auth" }
+meshuptime-domain = { path = "../domain" }
+meshuptime-observability = { path = "../observability" }
+axum.workspace = true
+bytes.workspace = true
+hex.workspace = true
+ipnet.workspace = true
+jiff.workspace = true
+metrics.workspace = true
+minijinja.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+url.workspace = true
+futures.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+rand.workspace = true
+
+[dev-dependencies]
+meshuptime-storage = { path = "../storage", features = ["memory"] }
+http-body-util.workspace = true
+roxmltree = "0.21"
+metrics-util = { version = "0.21", default-features = false, features = ["debugging"] }
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+toml.workspace = true
+
+[lints]
+workspace = true

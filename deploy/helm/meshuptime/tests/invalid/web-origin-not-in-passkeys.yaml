@@ -1,0 +1,18 @@
+# expect: mesh.passkeys.origins has no https://status.example.com
+# Layered over tests/values/default.yaml: the console answers on every gateway host name, and a
+# passkey ceremony at a host whose origin is not listed fails.
+mesh:
+  passkeys:
+    rpId: example.com
+    origins:
+      - https://monitor.example.com
+web:
+  enabled: true
+  cookieSecret:
+    existingSecret: meshuptime-web-cookie
+gateway:
+  enabled: true
+  kind: ingress
+  hostnames:
+    - monitor.example.com
+    - status.example.com

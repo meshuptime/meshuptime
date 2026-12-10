@@ -1,0 +1,53 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import ComparisonTable from '../components/ComparisonTable.astro';
+import FeatureMatrix from '../components/FeatureMatrix.astro';
+import { checkedDate, checkedOn, comparison, featureGuide, groups, productId, related } from '../data/comparison';
+
+Astro.locals.markdownHref = '/compare.md';
+---
+
+<StarlightPage
+  frontmatter={{
+    title: comparison.title,
+    description: comparison.intro,
+    head: [{ tag: 'link', attrs: { rel: 'alternate', type: 'text/markdown', href: '/compare.md' } }],
+    tableOfContents: false,
+  }}
+>
+  <p>{comparison.intro}</p>
+  <p>{comparison.tradeoff}</p>
+  <nav aria-label="Compare by use case">
+    <ul>{groups.map((group) => <li><a href={`#${group.id}`}>{group.title}</a></li>)}</ul>
+  </nav>
+  <p id="sources">Sources checked <time datetime={checkedOn}>{checkedDate}</time>. {comparison.method}</p>
+  <section aria-labelledby="feature-checklist">
+    <h2 id="feature-checklist">{featureGuide.title}</h2>
+    <p>{featureGuide.intro}</p>
+    <FeatureMatrix labelledby="feature-checklist" />
+    <p>{featureGuide.scope}</p>
+  </section>
+  {groups.map((group) => (
+    <section aria-labelledby={group.id}>
+      <h2 id={group.id}>{group.title}</h2>
+      <p>{group.intro}</p>
+      <ComparisonTable rows={group.projects} labelledby={group.id} />
+      {group.projects.map((p) => (
+        <div class="mu-note">
+          <h3 id={productId(p)}>{p.name}</h3>
+          <p>{p.note}</p>
+          <p class="mu-sources">Sources: {p.sources.map((s, i) => <>{i > 0 && ' · '}<a href={s.url}>{s.label}</a></>)}</p>
+        </div>
+      ))}
+    </section>
+  ))}
+  <h2 id="left-out">Related projects</h2>
+  <ul>{related.map((p) => <li><a href={p.url}>{p.name}</a>: {p.why}.</li>)}</ul>
+</StarlightPage>
+
+<style>
+  section { margin-block-start: 3rem; }
+  .mu-note { margin-block-start: 1.5rem; }
+  .mu-note p { margin-block-start: .4rem; }
+  .mu-sources, #sources { font-size: var(--sl-text-sm); }
+</style>

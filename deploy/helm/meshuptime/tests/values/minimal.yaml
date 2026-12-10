@@ -1,0 +1,7 @@
+# The smallest install: one member and only the required Secrets (no bootstrap token).
+mesh:
+  replicas: 1
+  authority:
+    existingSecret: meshuptime-authority
+  joinToken:
+    existingSecret: meshuptime-join-token

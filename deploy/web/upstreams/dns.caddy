@@ -1,0 +1,22 @@
+# Every A/AAAA record of one name, re-resolved every 30 s. Caddy runs active health checks against
+# static upstreams only, so there is none here: a node is benched passively, for fail_duration, after it
+# fails or answers 503 three times within that window. Three, not one: the API also answers 503 for
+# transient errors (timeout, overloaded, storage-unavailable, write-outcome-unknown), and with a single
+# record one such answer must not take the console down for 30 s.
+dynamic a {
+	name {$MU_API_DNS}
+	port {$MU_API_PORT:8080}
+	refresh 30s
+}
+
+fail_duration 30s
+max_fails 3
+unhealthy_status 503
+
+lb_policy cookie mu_lb {$MU_LB_SECRET}
+
+# See multi.caddy: retry dial failures only.
+lb_try_duration 5s
+lb_retry_match {
+	expression `false`
+}

@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d0c8a97ff440da4f8b7883ac6156c745f92edea450cae137720060876254d163 # shrinks to (ops, skew) = ([Root { replica: 0, content: 0 }, Update { replica: 0, content: 0 }], [0, 0, 0])

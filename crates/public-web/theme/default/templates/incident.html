@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ incident.title }} · {{ page.title }}{% endblock %}
+{% block header %}<header class="masthead"><a class="brand" href="{{ urls.base }}">{{ page.title }}</a></header>{% endblock %}
+{% block main %}
+<article class="incident">
+<h1>{{ incident.title }}</h1>
+<p class="meta">{{ incident.status|replace("_", " ")|capitalize }}{% if incident.impact %} · {{ incident.impact|capitalize }} impact{% endif %}</p>
+<p>Started <time datetime="{{ incident.started_at|rfc3339 }}">{{ incident.started_at|datetime }}</time>
+{% if incident.ends_at %} · Ends <time datetime="{{ incident.ends_at|rfc3339 }}">{{ incident.ends_at|datetime }}</time>{% endif %}
+{% if incident.resolved_at %} · Resolved <time datetime="{{ incident.resolved_at|rfc3339 }}">{{ incident.resolved_at|datetime }}</time>{% endif %}</p>
+{% if incident.components %}<p>Affects {{ incident.components|join(", ") }}</p>{% endif %}
+{% if incident.updates %}<h2>Updates</h2><ol class="updates">{% for update in incident.updates %}
+<li><p>{{ update.status|capitalize }} · <time datetime="{{ update.at|rfc3339 }}">{{ update.at|datetime }}</time></p>
+{% if update.message %}<div class="text">{{ update.message|paragraphs }}</div>{% endif %}</li>
+{% endfor %}</ol>{% endif %}
+</article>
+{% endblock %}

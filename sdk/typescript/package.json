@@ -1,0 +1,33 @@
+{
+  "name": "@meshuptime/sdk",
+  "version": "0.1.0",
+  "description": "Typed TypeScript client for the meshuptime API, with an event-stream subscriber",
+  "type": "module",
+  "license": "MIT OR Apache-2.0",
+  "packageManager": "pnpm@10.33.0",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "gen": "pnpm --package=typescript@5.9.3 --package=openapi-typescript@7.13.0 dlx openapi-typescript ../../openapi/openapi.json -o src/schema.d.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.defaults.json",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json && cp src/schema.d.ts dist/schema.d.ts"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

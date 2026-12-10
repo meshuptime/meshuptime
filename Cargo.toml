@@ -1,0 +1,119 @@
+[workspace]
+resolver = "3"
+# Members are added as their crates are created so the workspace always builds.
+members = ["xtask", "crates/domain", "crates/config", "crates/observability", "crates/api", "apps/server", "crates/corrosion-client", "crates/testkit", "crates/storage-corrosion", "crates/storage", "crates/application", "crates/mesh", "crates/auth", "crates/pqtls", "crates/orchestrator", "crates/probe", "crates/telemetry", "crates/engine", "crates/alerting", "crates/public-web", "benchmarks", "tests/distributed"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.98"
+publish = false
+
+[workspace.dependencies]
+# Async runtime and utilities
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "time", "signal", "sync", "fs", "process", "io-util"] }
+tokio-util = { version = "0.7.20", features = ["rt"] }
+futures = "0.3"
+bytes = "1"
+
+# HTTP server
+axum = "0.8.9"
+axum-extra = "0.12.6"
+tower = { version = "0.5.3", features = ["limit", "load-shed", "timeout", "util"] }
+tower-http = { version = "0.7.1", features = ["request-id", "trace", "cors", "limit", "timeout", "set-header", "sensitive-headers", "compression-gzip", "compression-br"] }
+hyper = { version = "1.13", features = ["http1", "server", "client"] }
+hyper-util = { version = "0.1.21", features = ["tokio", "server", "http1", "service"] }
+http-body-util = "0.1.5"
+tokio-rustls = { version = "0.26.6", default-features = false }
+
+# HTTP client (no TLS: the Corrosion API is plain HTTP on a private network)
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "stream", "http2"] }
+url = { version = "2", features = ["serde"] }
+ipnet = { version = "2", features = ["serde"] }
+# Probes: DNS checks and the guarded resolver (spec §13, §22)
+hickory-resolver = "0.26.4"
+hickory-server = "0.26.4"
+
+# Serialization and validation
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+garde = { version = "0.23", features = ["derive", "serde"] }
+
+# Status page templates (design D16): HTML auto-escaping, fuel, macros and `extends`; templates are added from memory
+# (no loader); `serde` converts the public summary into template values.
+minijinja = { version = "3.1.0", default-features = false, features = ["builtins", "fuel", "macros", "multi_template", "serde"] }
+
+# OpenAPI and docs
+utoipa = { version = "6.0.0", features = ["uuid"] }
+utoipa-axum = "0.3.0"
+utoipa-scalar = { version = "0.4.0", features = ["axum"] }
+
+# Observability
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json", "fmt"] }
+opentelemetry = { version = "0.33.1", default-features = false, features = ["trace"] }
+opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["trace"] }
+opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["trace", "http-proto", "reqwest-blocking-client", "reqwest-rustls"] }
+tracing-opentelemetry = { version = "0.34.0", default-features = false }
+metrics = "0.25.1"
+metrics-exporter-prometheus = { version = "0.19.0", default-features = false }
+
+# Configuration, identifiers, time, errors
+config = { version = "0.15.27", default-features = false, features = ["toml"] }
+uuid = { version = "1.29", features = ["v5", "v7", "serde"] }
+jiff = { version = "1.1", features = ["serde"] }
+thiserror = "2.0.21"
+anyhow = "1.0.105"
+clap = { version = "4.6", features = ["derive", "env"] }
+
+# Crypto and encoding
+sha2 = "0.11"
+hex = "0.4"
+base64 = "0.22"
+secrecy = { version = "0.10", features = ["serde"] }
+subtle = "2.6"
+hmac = "0.13"
+webauthn-rs = { version = "0.6.2", features = ["conditional-ui"] }
+rand = "0.10"
+
+# Email: SMTP over STARTTLS or TLS, with the same rustls (aws-lc-rs) and platform verifier as the probes
+lettre = { version = "0.11.26", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls", "aws-lc-rs", "rustls-platform-verifier"] }
+
+# Traits
+async-trait = "0.1"
+
+# Post-quantum gossip transport (Phase 0): aws-lc-rs provides ML-KEM and ML-DSA.
+rustls = { version = "0.23.48", default-features = false, features = ["aws_lc_rs", "std"] }
+quinn = { version = "0.11.12", default-features = false, features = ["rustls-aws-lc-rs", "runtime-tokio"] }
+rcgen = { version = "0.14.11", default-features = false, features = ["aws_lc_rs", "pem", "x509-parser"] }
+x509-parser = "0.18.1"
+time = "0.3.44"
+toml = "1.2"
+
+# Test-only
+tempfile = "3"
+proptest = "1"
+rusqlite = { version = "0.43", features = ["bundled"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+
+[profile.dev]
+# Line tables keep panics and backtraces pointing at file:line at a fraction of the size of
+# full debug info (with full debug info the workspace's test binaries take ~18 GiB).
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

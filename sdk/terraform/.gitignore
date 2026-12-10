@@ -1,0 +1,9 @@
+/bin/
+/dist/
+# The CI Go module cache.
+/.go/
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+crash.log

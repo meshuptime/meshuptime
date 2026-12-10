@@ -1,0 +1,107 @@
+{{- if and .Values.networkPolicy.enabled (eq .Values.networkPolicy.flavor "cilium") }}
+{{- include "meshuptime.validate" . }}
+{{- $np := .Values.networkPolicy }}
+{{- $none := dict }}
+# The Cilium form of the Kubernetes policy: only the mesh's pods are selected (never the web
+# component's), and 8788 is never opened. Cilium always lets the node's own traffic (kubelet
+# probes) in. Selectors from the values are written in Cilium's label space.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ include "meshuptime.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "meshuptime.mesh.labels" . | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "meshuptime.mesh.selectorLabels" . | nindent 6 }}
+  ingress:
+    # Gossip, peer and enrollment traffic: from the mesh itself, and from the other clusters of a
+    # mesh that spans clusters.
+    - fromEndpoints:
+        - matchLabels:
+            {{- include "meshuptime.mesh.selectorLabels" . | nindent 12 }}
+      {{- with $np.spanningCIDRs }}
+      fromCIDR:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      toPorts:
+        - ports:
+            - port: "8787"
+              protocol: UDP
+            - port: "8790"
+              protocol: TCP
+            - port: "8791"
+              protocol: TCP
+    # The API: from the mesh, the web component and the gateway.
+    - fromEndpoints:
+        - matchLabels:
+            {{- include "meshuptime.mesh.selectorLabels" . | nindent 12 }}
+        {{- if .Values.web.enabled }}
+        - matchLabels:
+            {{- include "meshuptime.web.selectorLabels" . | nindent 12 }}
+        {{- end }}
+        {{- if or $np.ingressFrom.namespaceSelector $np.ingressFrom.podSelector }}
+        - {{ include "meshuptime.cilium.selector" (list $np.ingressFrom.namespaceSelector $np.ingressFrom.podSelector) | nindent 10 | trim }}
+        {{- end }}
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    {{- with $np.metricsFrom.namespaceSelector }}
+    # Metrics: from the monitoring namespaces.
+    - fromEndpoints:
+        - {{ include "meshuptime.cilium.selector" (list . $none) | nindent 10 | trim }}
+      toPorts:
+        - ports:
+            - port: "9464"
+              protocol: TCP
+    {{- end }}
+  egress:
+    {{- if $np.egress.allowAll }}
+    # Monitors probe arbitrary targets.
+    - toEntities:
+        - all
+    {{- else }}
+    # The mesh (its API too), and the other clusters of a spanning mesh.
+    - toEndpoints:
+        - matchLabels:
+            {{- include "meshuptime.mesh.selectorLabels" . | nindent 12 }}
+      toPorts:
+        - ports:
+            - port: "8787"
+              protocol: UDP
+            - port: "8790"
+              protocol: TCP
+            - port: "8791"
+              protocol: TCP
+            - port: "8080"
+              protocol: TCP
+    {{- with $np.spanningCIDRs }}
+    - toCIDR:
+        {{- toYaml . | nindent 8 }}
+      toPorts:
+        - ports:
+            - port: "8787"
+              protocol: UDP
+            - port: "8790"
+              protocol: TCP
+            - port: "8791"
+              protocol: TCP
+    {{- end }}
+    # Cluster DNS.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: {{ $np.dns.namespace }}
+            {{- range $k, $v := $np.dns.podLabels }}
+            k8s:{{ $k }}: {{ $v | quote }}
+            {{- end }}
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    {{- end }}
+{{- end }}

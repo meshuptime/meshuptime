@@ -1,0 +1,164 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    if: github.repository == 'meshuptime/meshuptime'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release tag and main ancestry
+        run: |
+          python3 - <<'PY'
+          import os, re
+          tag = os.environ["GITHUB_REF_NAME"]
+          number = r"(?:0|[1-9][0-9]*)"
+          ident = rf"(?:{number}|[0-9]*[a-zA-Z-][a-zA-Z0-9-]*)"
+          if len(tag) > 128 or not re.fullmatch(rf"v{number}\.{number}\.{number}(?:-{ident}(?:\.{ident})*)?", tag):
+              raise SystemExit("Expected a v-prefixed SemVer release without build metadata")
+          PY
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+  checks:
+    needs: tag
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    needs: checks
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [node, web, app, corrosion]
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+      - name: Authenticate to GHCR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build, scan and push by digest
+        env:
+          IMAGE: ${{ matrix.image }}
+          ARCH: ${{ matrix.arch }}
+          SCAN_PIPELINE: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: bash ci/build-image.sh "$IMAGE" "$ARCH" publish
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: digest-${{ matrix.image }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/${{ matrix.image }}-${{ matrix.arch }}
+          if-no-files-found: error
+          retention-days: 7
+
+  packages:
+    needs: images
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: digest-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+      - name: Assemble versioned images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          python3 ci/publish_images.py "$RUNNER_TEMP/digests"
+      - name: Verify and publish the digest-pinned chart
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          HELM=$(cargo xtask helm binary)
+          export HELM
+          printf '%s' "$GH_TOKEN" | "$HELM" registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          cargo xtask helm package --version "$version" --app-version "$GITHUB_REF_NAME" \
+            --registry-image "ghcr.io/$GITHUB_REPOSITORY_OWNER" \
+            --digest "node=$IMAGE_DIGEST_NODE" --digest "web=$IMAGE_DIGEST_WEB" --out target/release-assets
+          python3 ci/publish_chart.py "target/release-assets/meshuptime-$version.tgz"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release-assets
+          path: target/release-assets/
+          if-no-files-found: error
+
+  anonymous:
+    needs: packages
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/assets
+      - name: Verify packages can be pulled anonymously
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          export DOCKER_CONFIG="$RUNNER_TEMP/anonymous" HELM_REGISTRY_CONFIG="$RUNNER_TEMP/anonymous/helm.json"
+          mkdir -p "$DOCKER_CONFIG" "$RUNNER_TEMP/pulled"
+          for image in node web app corrosion; do
+            ref="ghcr.io/$GITHUB_REPOSITORY_OWNER/$image"
+            digest=$(jq -er --arg i "$image" '.images[$i].index' "$RUNNER_TEMP/assets/release-proof.json")
+            docker pull --platform "linux/$ARCH" "$ref@$digest"
+            test "$(docker image inspect "$ref@$digest" --format '{{.Architecture}}')" = "$ARCH"
+            case "$image" in
+              app|node) test "$(docker run --rm --network none "$ref@$digest" build-revision)" = "$(git rev-parse HEAD)" ;;
+              corrosion) docker run --rm --network none "$ref@$digest" --version ;;
+              web) docker run --rm --network none --entrypoint /usr/bin/caddy "$ref@$digest" version ;;
+            esac
+          done
+          helm_bin=$(cargo xtask helm binary)
+          "$helm_bin" pull "oci://ghcr.io/$GITHUB_REPOSITORY_OWNER/charts/meshuptime" \
+            --version "$version" --destination "$RUNNER_TEMP/pulled"
+          cmp "$RUNNER_TEMP/pulled/meshuptime-$version.tgz" "$RUNNER_TEMP/assets/meshuptime-$version.tgz"
+          "$helm_bin" template smoke "$RUNNER_TEMP/pulled/meshuptime-$version.tgz" \
+            --set mesh.authority.existingSecret=example-authority --set mesh.joinToken.existingSecret=example-join >/dev/null
+  release:
+    needs: anonymous
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/assets
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          opts=(--verify-tag --generate-notes)
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then opts+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" "${opts[@]}" "$RUNNER_TEMP/assets/"*.tgz "$RUNNER_TEMP/assets/release-proof.json"

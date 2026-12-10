@@ -1,0 +1,12 @@
+# expect: are equal
+# Layered over tests/values/default.yaml: two members cannot share an address.
+mesh:
+  exposure:
+    mode: loadBalancer
+    loadBalancer:
+      ips:
+        - 192.0.2.10
+        - 192.0.2.11
+        - 192.0.2.10
+      sourceRanges:
+        - 198.51.100.0/24

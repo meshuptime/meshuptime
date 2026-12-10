@@ -1,0 +1,22 @@
+# Two or more nodes: space-separated host:port entries.
+to {$MU_API_UPSTREAMS}
+
+# Active checks probe each entry; one that fails drops out until it passes again.
+health_uri /readyz
+health_interval 5s
+health_timeout 2s
+# Passive: a node that fails a request sits out for 30 s.
+fail_duration 30s
+
+# Sticky (HMAC keyed with MU_LB_SECRET, so the cookie does not reveal addresses): passkey ceremonies
+# live in one node's memory, and a session reads its own writes there. If that node goes unhealthy
+# Caddy picks another and the session (replicated) carries on.
+lb_policy cookie mu_lb {$MU_LB_SECRET}
+
+# Retry only when no connection could be made (nothing was sent). The matcher never matches, so
+# requests that reached a node are not retried (Caddy's default would retry GETs, and
+# GET /api/v1/heartbeats/{token} records a ping).
+lb_try_duration 5s
+lb_retry_match {
+	expression `false`
+}

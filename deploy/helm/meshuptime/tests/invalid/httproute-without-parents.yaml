@@ -1,0 +1,5 @@
+# expect: gateway.httpRoute.parentRefs
+# Layered over tests/values/default.yaml: a route attached to no Gateway serves nothing.
+gateway:
+  enabled: true
+  kind: httpRoute

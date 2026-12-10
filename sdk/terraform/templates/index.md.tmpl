@@ -1,0 +1,37 @@
+---
+page_title: "meshuptime Provider"
+description: |-
+  Manage monitors, channels, maintenance, status pages and announcements, and read the mesh.
+---
+
+# meshuptime Provider
+
+{{ .Description | trimspace }}
+
+## Installation
+
+The provider is not on a public registry yet. Build it from source and point Terraform or
+OpenTofu at the binary with `dev_overrides`; the repository README has the steps.
+
+## Example Usage
+
+{{ tffile "examples/provider/provider.tf" }}
+
+## Authentication
+
+Create an API token in meshuptime with the scopes you need: `monitors:write` for
+`meshuptime_monitor`, `notifications:write` for channels, `incidents:write` for maintenance windows,
+`status_pages:write` for pages and `announcements:write` for announcements. The data sources use
+`system:read`, `nodes:read` and `mesh:read`.
+A cluster token is recommended for automation like this. It belongs to the install rather than to a
+user, so it keeps working when people leave. Mint one with:
+
+```shell
+meshuptime tokens create --name terraform --scope monitors:write --scope nodes:read \
+  --scope mesh:read --scope system:read
+```
+
+(An admin can also create one in the console.) Pass the `muc_...` token as `token`, or set
+`MESHUPTIME_TOKEN`.
+
+{{ .SchemaMarkdown | trimspace }}

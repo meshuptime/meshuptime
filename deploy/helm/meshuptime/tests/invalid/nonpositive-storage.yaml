@@ -1,0 +1,3 @@
+# expect: /mesh/persistence/size
+mesh:
+  persistence: {size: 0Gi}

@@ -1,0 +1,46 @@
+[package]
+name = "meshuptime-storage-corrosion"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+integration = []
+
+[dependencies]
+async-trait.workspace = true
+corrosion-client = { path = "../corrosion-client" }
+meshuptime-domain = { path = "../domain" }
+meshuptime-storage = { path = "../storage" }
+metrics.workspace = true
+meshuptime-observability = { path = "../observability" }
+serde_json.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+metrics-util = { version = "0.21", default-features = false, features = ["debugging"] }
+meshuptime-storage = { path = "../storage", features = ["contract"] }
+rusqlite.workspace = true
+meshuptime-testkit = { path = "../testkit" }
+reqwest.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[[test]]
+name = "live_schema"
+required-features = ["integration"]
+
+[[test]]
+name = "live_store"
+required-features = ["integration"]
+
+[[test]]
+name = "live_cluster"
+required-features = ["integration"]
+
+[lints]
+workspace = true

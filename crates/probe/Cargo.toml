@@ -1,0 +1,32 @@
+[package]
+name = "meshuptime-probe"
+description = "Checks (HTTP, TCP, DNS, TLS) and the target policy that keeps probes off internal networks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+meshuptime-domain = { path = "../domain" }
+bytes.workspace = true
+futures.workspace = true
+hickory-resolver.workspace = true
+ipnet.workspace = true
+reqwest = { workspace = true, features = ["rustls"] }
+rustls.workspace = true
+rustls-platform-verifier = "0.7.1"
+thiserror.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+tracing.workspace = true
+url.workspace = true
+x509-parser.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+rcgen.workspace = true
+time.workspace = true
+
+[lints]
+workspace = true

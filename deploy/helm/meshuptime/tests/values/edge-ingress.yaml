@@ -1,0 +1,49 @@
+# An Ingress in front of the web component (its defaults, plus the cookie Secret it requires), the
+# Kubernetes network policy with egress limited to the mesh and DNS, a mesh spanning clusters
+# (spanningCIDRs), and a plain metrics Service.
+mesh:
+  replicas: 2
+  authority:
+    existingSecret: meshuptime-authority
+  joinToken:
+    existingSecret: meshuptime-join-token
+web:
+  enabled: true
+  cookieSecret:
+    existingSecret: meshuptime-web-cookie
+gateway:
+  enabled: true
+  kind: ingress
+  hostnames:
+    - monitor.example.com
+    - status.example.com
+  ingress:
+    className: nginx
+    annotations:
+      nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    tls:
+      - secretName: monitor-tls
+        hosts:
+          - monitor.example.com
+          - status.example.com
+networkPolicy:
+  enabled: true
+  flavor: kubernetes
+  egress:
+    allowAll: false
+  ingressFrom:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: ingress-nginx
+    podSelector:
+      matchLabels:
+        app.kubernetes.io/name: ingress-nginx
+  metricsFrom:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: monitoring
+  spanningCIDRs:
+    - 10.100.0.0/16
+    - fd00:100::/64
+metrics:
+  enabled: true

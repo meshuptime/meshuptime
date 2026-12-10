@@ -1,0 +1,189 @@
+diff --git a/crates/corro-agent/src/agent/handlers.rs b/crates/corro-agent/src/agent/handlers.rs
+index c032cfb..a9927c0 100644
+--- a/crates/corro-agent/src/agent/handlers.rs
++++ b/crates/corro-agent/src/agent/handlers.rs
+@@ -325,6 +325,7 @@ pub async fn handle_gossip_to_send(
+ /// and apply any incoming changes to the local actor/ agent state.
+ pub async fn handle_notifications(
+     agent: Agent,
++    transport: Transport,
+     mut notification_rx: CorroReceiver<OwnedNotification<Actor>>,
+     mut tripwire: Tripwire,
+ ) {
+@@ -335,6 +336,12 @@ pub async fn handle_notifications(
+         match notification {
+             OwnedNotification::MemberUp(actor) => {
+                 let member_added_res = agent.members().write().add_member(&actor);
++                if matches!(
++                    member_added_res,
++                    MemberAddedResult::NewMember | MemberAddedResult::Updated
++                ) {
++                    transport.member_up(actor.addr(), actor.id()).await;
++                }
+                 info!("Member Up {actor:?} (result: {member_added_res:?})");
+ 
+                 match member_added_res {
+@@ -406,9 +413,16 @@ pub async fn handle_notifications(
+                 counter!("corro.swim.notification", "type" => "memberdown").increment(1);
+             }
+             OwnedNotification::Rename(a, b) => {
+-                let mut lock = agent.members().write();
+-                let del_res = lock.remove_member(&a);
+-                let add_res = lock.add_member(&b);
++                let (del_res, add_res) = {
++                    let mut lock = agent.members().write();
++                    (lock.remove_member(&a), lock.add_member(&b))
++                };
++                if matches!(
++                    add_res,
++                    MemberAddedResult::NewMember | MemberAddedResult::Updated
++                ) {
++                    transport.member_up(b.addr(), b.id()).await;
++                }
+                 info!("Member Rename {a:?} to {b:?} (del_res: {del_res:?}, add_res: {add_res:?})");
+             }
+             OwnedNotification::Active => {
+diff --git a/crates/corro-agent/src/agent/run_root.rs b/crates/corro-agent/src/agent/run_root.rs
+index 920fdef..224b84a 100644
+--- a/crates/corro-agent/src/agent/run_root.rs
++++ b/crates/corro-agent/src/agent/run_root.rs
+@@ -147,6 +147,7 @@ async fn run(
+     ));
+     spawn_counted(handlers::handle_notifications(
+         agent.clone(),
++        transport.clone(),
+         notifications_rx,
+         tripwire.clone(),
+     ));
+diff --git a/crates/corro-agent/src/transport.rs b/crates/corro-agent/src/transport.rs
+index b224b91..64aa266 100644
+--- a/crates/corro-agent/src/transport.rs
++++ b/crates/corro-agent/src/transport.rs
+@@ -7,7 +7,7 @@ use std::{
+ };
+ 
+ use bytes::Bytes;
+-use corro_types::config::GossipConfig;
++use corro_types::{actor::ActorId, config::GossipConfig};
+ use metrics::{counter, gauge, histogram};
+ use quinn::{
+     ApplicationClose, Connection, ConnectionError, Endpoint, RecvStream, SendDatagramError,
+@@ -28,11 +28,33 @@ pub struct Transport(Arc<TransportInner>);
+ #[derive(Debug)]
+ struct TransportInner {
+     endpoints: Vec<Endpoint>,
+-    conns: RwLock<HashMap<SocketAddr, Arc<Mutex<Option<Connection>>>>>,
++    conns: RwLock<HashMap<SocketAddr, Arc<Mutex<PeerConnection>>>>,
+     rtt_tx: mpsc::Sender<(SocketAddr, Duration)>,
+     path_snapshots: StdMutex<HashMap<SocketAddr, PathSnapshot>>,
+ }
+ 
++#[derive(Debug, Default)]
++struct PeerConnection {
++    conn: Option<Connection>,
++    actor: Option<ActorId>,
++    socket_offset: usize,
++}
++
++impl PeerConnection {
++    fn rotate(&mut self) {
++        self.socket_offset = self.socket_offset.wrapping_add(1);
++    }
++
++    fn observed(&mut self, actor: ActorId) {
++        if !actor.is_nil() && self.actor.replace(actor).is_some_and(|old| old != actor) {
++            if let Some(conn) = self.conn.take() {
++                conn.close(0u32.into(), b"peer replaced");
++            }
++            self.rotate();
++        }
++    }
++}
++
+ #[derive(Debug, Clone, Copy)]
+ struct PathSnapshot {
+     cwnd: u64,
+@@ -222,12 +244,14 @@ impl Transport {
+         addr: SocketAddr,
+         server_name: String,
+         traffic: TrafficClass,
++        socket_offset: usize,
+     ) -> Result<Connection, TransportError> {
+         let start = Instant::now();
+ 
+         let mut hasher = seahash::SeaHasher::new();
+         addr.hash(&mut hasher);
+-        let endpoint_idx = (hasher.finish() % self.0.endpoints.len() as u64) as usize;
++        let base = (hasher.finish() % self.0.endpoints.len() as u64) as usize;
++        let endpoint_idx = base.wrapping_add(socket_offset) % self.0.endpoints.len();
+ 
+         async {
+             match tokio::time::timeout(
+@@ -270,7 +294,7 @@ impl Transport {
+     }
+ 
+     // this shouldn't block for long...
+-    async fn get_lock(&self, addr: SocketAddr) -> Arc<Mutex<Option<Connection>>> {
++    async fn get_lock(&self, addr: SocketAddr) -> Arc<Mutex<PeerConnection>> {
+         {
+             let r = self.0.conns.read().await;
+             if let Some(lock) = r.get(&addr) {
+@@ -282,6 +306,10 @@ impl Transport {
+         w.entry(addr).or_default().clone()
+     }
+ 
++    pub async fn member_up(&self, addr: SocketAddr, actor: ActorId) {
++        self.get_lock(addr).await.lock().await.observed(actor);
++    }
++
+     #[tracing::instrument(skip(self), fields(tid = ?std::thread::current().id()), level = "debug", err)]
+     async fn connect(
+         &self,
+@@ -292,22 +320,31 @@ impl Transport {
+ 
+         let mut lock = conn_lock.lock().await;
+ 
+-        if let Some(conn) = lock.as_ref() {
++        if let Some(conn) = lock.conn.as_ref() {
+             if test_conn(conn) {
+                 if let Err(e) = self.0.rtt_tx.try_send((addr, conn.rtt())) {
+                     debug!("could not send RTT for connection through sender: {e}");
+                 }
+                 return Ok(conn.clone());
+             }
++            lock.rotate();
+         }
+ 
+-        // clear it, if there was one it didn't pass the test.
+-        *lock = None;
+-
+-        let conn = self
+-            .measured_connect(addr, addr.ip().to_string(), traffic)
+-            .await?;
+-        *lock = Some(conn.clone());
++        lock.conn = None;
++        let conn = match self
++            .measured_connect(addr, addr.ip().to_string(), traffic, lock.socket_offset)
++            .await
++        {
++            Ok(conn) => conn,
++            Err(e) => {
++                // An unchanged Service address can now route to a different replica. A
++                // fresh source port avoids renewing the old UDP conntrack mapping on
++                // every retry, even before SWIM learns the replacement actor.
++                lock.rotate();
++                return Err(e);
++            }
++        };
++        lock.conn = Some(conn.clone());
+         Ok(conn)
+     }
+ 
+@@ -317,6 +354,7 @@ impl Transport {
+             read.iter()
+                 .filter_map(|(addr, conn)| {
+                     conn.blocking_lock()
++                        .conn
+                         .as_ref()
+                         .map(|conn| (*addr, conn.stats()))
+                 })

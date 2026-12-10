@@ -1,0 +1,2 @@
+# expect: fullnameOverride
+fullnameOverride: NOT_a_service

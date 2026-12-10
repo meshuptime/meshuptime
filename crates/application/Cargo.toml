@@ -1,0 +1,41 @@
+[package]
+name = "meshuptime-application"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+meshuptime-auth = { path = "../auth" }
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+meshuptime-domain = { path = "../domain" }
+meshuptime-observability = { path = "../observability" }
+meshuptime-storage = { path = "../storage" }
+meshuptime-telemetry = { path = "../telemetry" }
+base64.workspace = true
+bytes.workspace = true
+futures.workspace = true
+metrics.workspace = true
+rand.workspace = true
+sha2.workspace = true
+hex.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+meshuptime-storage = { path = "../storage", features = ["memory", "contract"] }
+meshuptime-testkit = { path = "../testkit" }
+url.workspace = true
+async-trait.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+metrics-util = { version = "0.21", default-features = false, features = ["debugging"] }
+
+[lints]
+workspace = true

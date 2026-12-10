@@ -1,0 +1,40 @@
+# A one-node orchestrated mesh ("mesh of one") for the admin console stack (compose.yaml).
+# Modelled on xtask/src/cluster.rs::config. No bootstrap token is configured: on its first start the
+# node generates one and logs it once, in its "bootstrap token generated" line. The log is JSON (the
+# default format), so read the token from that line's bootstrap_token field:
+#   docker compose logs --no-color node | grep -o '"bootstrap_token":"[^"]*"' | cut -d'"' -f4
+# then open /setup on the console, enter it and a username, and register a passkey (that revokes the
+# token). For headless setup, use it as a bearer to create users or cluster tokens, then revoke
+# it with DELETE /api/v1/tokens/<id>.
+# Recovery (a lost administrator) stays on the CLI:
+#   docker compose exec node meshuptime users create-admin --username <you> --config /etc/meshuptime/config.toml
+# Passkey, cookie, proxy and advertise-address settings come from MESHUPTIME__* environment variables set in compose.yaml.
+
+[node]
+name = "node-1"
+region = "local"
+data_dir = "/var/lib/meshuptime"
+
+[http]
+listen = "0.0.0.0:8080"
+# trusted_proxies (the compose subnet, so the rate limiter sees the real client behind Caddy)
+# comes from MESHUPTIME__HTTP__TRUSTED_PROXIES in compose.yaml.
+
+[metrics]
+listen = "0.0.0.0:9464"
+
+[status_pages]
+# Compose enables this listener and sets its trusted proxy subnet. Route public traffic
+# here; port 8080 is the administrative API.
+listen = "0.0.0.0:8081"
+
+[mesh]
+mode = "mesh"
+heartbeat_interval_ms = 2000
+warmup_timeout_ms = 30000
+
+[orchestration]
+# advertise_host comes from MESHUPTIME__ORCHESTRATION__ADVERTISE_HOST in compose.yaml.
+interval_ms = 3000
+isolation_after_ms = 15000
+restart_interval_ms = 20000

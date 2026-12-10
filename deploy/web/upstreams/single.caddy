@@ -1,0 +1,4 @@
+# One upstream (a node, or a load balancer in front of many): a plain proxy, no health checks.
+# A node that is alive but not ready must stay reachable, so the console can still show /readyz,
+# /livez and the health pages; and a balancer does its own checking.
+to {$MU_API_UPSTREAMS}

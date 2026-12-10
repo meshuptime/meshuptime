@@ -1,0 +1,26 @@
+# A LoadBalancer per member, for a mesh that spans clusters: each member advertises its own
+# pinned address, its sponsors are the other members' addresses, and the API stays off the load
+# balancers. The fourth address is a spare for scaling up; annotations go on every member's
+# Service, and only the source ranges (the other cluster's egress and this cluster's pods) reach
+# them.
+mesh:
+  replicas: 3
+  authority:
+    existingSecret: meshuptime-authority
+  joinToken:
+    existingSecret: meshuptime-join-token
+  bootstrapToken:
+    existingSecret: meshuptime-bootstrap-token
+  exposure:
+    mode: loadBalancer
+    loadBalancer:
+      ips:
+        - 192.0.2.10
+        - 192.0.2.11
+        - 192.0.2.12
+        - 192.0.2.13
+      sourceRanges:
+        - 198.51.100.0/24
+        - 10.42.0.0/16
+      annotations:
+        metallb.io/address-pool: meshuptime

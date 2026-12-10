@@ -1,0 +1,5 @@
+# expect: authority
+# Layered over tests/values/default.yaml: the authority bundle Secret is required.
+mesh:
+  authority:
+    existingSecret: ""

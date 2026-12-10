@@ -1,0 +1,43 @@
+# A Gateway API route in front of the API, a Cilium network policy, and
+# Prometheus scraping through a ServiceMonitor. Egress stays open (the default): monitors probe
+# arbitrary targets and the cluster denies by default.
+mesh:
+  replicas: 3
+  authority:
+    existingSecret: meshuptime-authority
+  joinToken:
+    existingSecret: meshuptime-join-token
+  bootstrapToken:
+    existingSecret: meshuptime-bootstrap-token
+  trustedProxies:
+    - 10.42.0.0/16
+gateway:
+  enabled: true
+  kind: httpRoute
+  hostnames:
+    - monitor.example.com
+  httpRoute:
+    parentRefs:
+      - name: public
+        namespace: gateway-system
+        sectionName: https
+    annotations:
+      example.com/owner: sre
+networkPolicy:
+  enabled: true
+  flavor: cilium
+  ingressFrom:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: gateway-system
+  metricsFrom:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: monitoring
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    interval: 15s
+    labels:
+      release: kube-prometheus-stack

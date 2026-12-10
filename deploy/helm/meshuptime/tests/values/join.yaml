@@ -1,0 +1,13 @@
+# A second release joining an existing mesh in the same cluster: ordinal 0 joins with an
+# enrollment package minted on that mesh; the other ordinals auto-join through this release's
+# own members.
+mesh:
+  replicas: 2
+  bootstrap:
+    mode: join
+    joinPackage:
+      existingSecret: meshuptime-join-package
+  authority:
+    existingSecret: meshuptime-authority
+  joinToken:
+    existingSecret: meshuptime-join-token

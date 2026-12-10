@@ -1,0 +1,15 @@
+{{- include "meshuptime.validate" . }}
+{{- $f := include "meshuptime.fullname" . }}
+{{- $n := int .Values.mesh.replicas }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $f }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "meshuptime.mesh.labels" . | nindent 4 }}
+data:
+{{- range $i := until $n }}
+  {{ $f }}-{{ $i }}.toml: |
+{{ regexReplaceAll "(?m)^ +$" (include "meshuptime.nodeToml" (list $ $i $n) | trimSuffix "\n" | indent 4) "" }}
+{{- end }}

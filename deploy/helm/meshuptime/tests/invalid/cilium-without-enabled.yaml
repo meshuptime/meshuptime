@@ -1,0 +1,6 @@
+# expect: networkPolicy.enabled
+# Layered over tests/values/default.yaml: choosing the Cilium flavor while the policy is off is a
+# mistake worth stopping, not a silent no-op.
+networkPolicy:
+  enabled: false
+  flavor: cilium

@@ -1,0 +1,117 @@
+{{- if and .Values.networkPolicy.enabled (eq .Values.networkPolicy.flavor "kubernetes") }}
+{{- include "meshuptime.validate" . }}
+{{- $np := .Values.networkPolicy }}
+{{- $gateway := dict }}
+{{- with $np.ingressFrom.namespaceSelector }}
+{{- $_ := set $gateway "namespaceSelector" . }}
+{{- end }}
+{{- with $np.ingressFrom.podSelector }}
+{{- $_ := set $gateway "podSelector" . }}
+{{- end }}
+# Only the mesh's pods are selected (never the web component's). Kubelet probes (the API on 8080)
+# come from the node, which NetworkPolicy does not restrict. 8788 is never opened.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "meshuptime.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "meshuptime.mesh.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "meshuptime.mesh.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Gossip, peer and enrollment traffic: from the mesh itself, and from the other clusters of a
+    # mesh that spans clusters.
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "meshuptime.mesh.selectorLabels" . | nindent 14 }}
+        {{- range $np.spanningCIDRs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+      ports:
+        - protocol: UDP
+          port: 8787
+        - protocol: TCP
+          port: 8790
+        - protocol: TCP
+          port: 8791
+    # The API: from the mesh, the web component and the gateway.
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "meshuptime.mesh.selectorLabels" . | nindent 14 }}
+        {{- if .Values.web.enabled }}
+        - podSelector:
+            matchLabels:
+              {{- include "meshuptime.web.selectorLabels" . | nindent 14 }}
+        {{- end }}
+        {{- if $gateway }}
+        - {{ toYaml $gateway | nindent 10 | trim }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: 8080
+    {{- with $np.metricsFrom.namespaceSelector }}
+    # Metrics: from the monitoring namespaces.
+    - from:
+        - namespaceSelector:
+            {{- toYaml . | nindent 12 }}
+      ports:
+        - protocol: TCP
+          port: 9464
+    {{- end }}
+  egress:
+    {{- if $np.egress.allowAll }}
+    # Monitors probe arbitrary targets.
+    - {}
+    {{- else }}
+    # The mesh (its API too), and the other clusters of a spanning mesh.
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "meshuptime.mesh.selectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: UDP
+          port: 8787
+        - protocol: TCP
+          port: 8790
+        - protocol: TCP
+          port: 8791
+        - protocol: TCP
+          port: 8080
+    {{- if $np.spanningCIDRs }}
+    - to:
+        {{- range $np.spanningCIDRs }}
+        - ipBlock:
+            cidr: {{ . | quote }}
+        {{- end }}
+      ports:
+        - protocol: UDP
+          port: 8787
+        - protocol: TCP
+          port: 8790
+        - protocol: TCP
+          port: 8791
+    {{- end }}
+    # Cluster DNS.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $np.dns.namespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml $np.dns.podLabels | nindent 14 }}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    {{- end }}
+{{- end }}

@@ -1,0 +1,13 @@
+# expect: is not valid ipv4
+# Layered over tests/values/default.yaml: a member's address is advertised as it is, so it must be
+# an IP address.
+mesh:
+  exposure:
+    mode: loadBalancer
+    loadBalancer:
+      ips:
+        - 192.0.2.10
+        - 192.0.2.300
+        - 192.0.2.12
+      sourceRanges:
+        - 198.51.100.0/24

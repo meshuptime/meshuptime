@@ -1,0 +1,461 @@
+---
+# Source: meshuptime/templates/mesh/pdb.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: meshuptime
+  namespace: meshuptime
+  labels:
+    helm.sh/chart: meshuptime-0.1.0
+    app.kubernetes.io/name: meshuptime
+    app.kubernetes.io/instance: meshuptime
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: mesh
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: meshuptime
+      app.kubernetes.io/instance: meshuptime
+      app.kubernetes.io/component: mesh
+
+---
+# Source: meshuptime/templates/mesh/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: meshuptime-config
+  namespace: meshuptime
+  labels:
+    helm.sh/chart: meshuptime-0.1.0
+    app.kubernetes.io/name: meshuptime
+    app.kubernetes.io/instance: meshuptime
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: mesh
+data:
+  meshuptime-0.toml: |
+    [http]
+      listen = "[::]:8080"
+      trusted_proxies = ["fd00:10:42::/56"]
+
+    [mesh]
+      mode = "mesh"
+
+    [metrics]
+      listen = "[::]:9464"
+
+    [node]
+      data_dir = "/var/lib/meshuptime"
+      name = "meshuptime-0"
+      region = "default"
+
+    [orchestration]
+      advertise_host = "meshuptime-0.meshuptime.svc.cluster.local"
+      authority_bundle_file = "/run/secrets/meshuptime/authority/bundle.json"
+      enroll_listen = "[::]:8791"
+      gossip_advertise_host = "meshuptime-0.meshuptime.svc.cluster.local"
+      gossip_listen = "[::]:8787"
+      join_token_file = "/run/secrets/meshuptime/join/token"
+      peer_listen = "[::]:8790"
+      verify_endpoint = true
+      [orchestration.auto_join]
+        deadline_ms = 240000
+        may_init = true
+        sponsors = ["meshuptime-1.meshuptime.svc.cluster.local:8791"]
+  meshuptime-1.toml: |
+    [http]
+      listen = "[::]:8080"
+      trusted_proxies = ["fd00:10:42::/56"]
+
+    [mesh]
+      mode = "mesh"
+
+    [metrics]
+      listen = "[::]:9464"
+
+    [node]
+      data_dir = "/var/lib/meshuptime"
+      name = "meshuptime-1"
+      region = "default"
+
+    [orchestration]
+      advertise_host = "meshuptime-1.meshuptime.svc.cluster.local"
+      authority_bundle_file = "/run/secrets/meshuptime/authority/bundle.json"
+      enroll_listen = "[::]:8791"
+      gossip_advertise_host = "meshuptime-1.meshuptime.svc.cluster.local"
+      gossip_listen = "[::]:8787"
+      join_token_file = "/run/secrets/meshuptime/join/token"
+      peer_listen = "[::]:8790"
+      verify_endpoint = true
+      [orchestration.auto_join]
+        deadline_ms = 240000
+        may_init = false
+        sponsors = ["meshuptime-0.meshuptime.svc.cluster.local:8791"]
+
+---
+# Source: meshuptime/templates/mesh/services.yaml
+# Ordinal 0's own Service: its ClusterIP is the member's stable gossip address (a recreated
+# pod gets it back, and so does a member scaled down and back up: the Service is kept). It
+# publishes the pod before it is ready, because a starting member dials its own address and
+# joiners must reach members that are not ready yet.
+apiVersion: v1
+kind: Service
+metadata:
+  name: meshuptime-0
+  namespace: meshuptime
+  labels:
+    helm.sh/chart: meshuptime-0.1.0
+    app.kubernetes.io/name: meshuptime
+    app.kubernetes.io/instance: meshuptime
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: mesh
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  type: ClusterIP
+  # The gossip name must resolve to exactly one address.
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  publishNotReadyAddresses: true
+  selector:
+    app.kubernetes.io/name: meshuptime
+    app.kubernetes.io/instance: meshuptime
+    app.kubernetes.io/component: mesh
+    statefulset.kubernetes.io/pod-name: meshuptime-0
+  ports:
+    - name: gossip
+      port: 8787
+      targetPort: gossip
+      protocol: UDP
+    - name: peer
+      port: 8790
+      targetPort: peer
+      protocol: TCP
+    - name: enroll
+      port: 8791
+      targetPort: enroll
+      protocol: TCP
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+
+---
+# Source: meshuptime/templates/mesh/services.yaml
+# Ordinal 1's own Service: its ClusterIP is the member's stable gossip address (a recreated
+# pod gets it back, and so does a member scaled down and back up: the Service is kept). It
+# publishes the pod before it is ready, because a starting member dials its own address and
+# joiners must reach members that are not ready yet.
+apiVersion: v1
+kind: Service
+metadata:
+  name: meshuptime-1
+  namespace: meshuptime
+  labels:
+    helm.sh/chart: meshuptime-0.1.0
+    app.kubernetes.io/name: meshuptime
+    app.kubernetes.io/instance: meshuptime
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: mesh
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  type: ClusterIP
+  # The gossip name must resolve to exactly one address.
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  publishNotReadyAddresses: true
+  selector:
+    app.kubernetes.io/name: meshuptime
+    app.kubernetes.io/instance: meshuptime
+    app.kubernetes.io/component: mesh
+    statefulset.kubernetes.io/pod-name: meshuptime-1
+  ports:
+    - name: gossip
+      port: 8787
+      targetPort: gossip
+      protocol: UDP
+    - name: peer
+      port: 8790
+      targetPort: peer
+      protocol: TCP
+    - name: enroll
+      port: 8791
+      targetPort: enroll
+      protocol: TCP
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+
+---
+# Source: meshuptime/templates/mesh/services.yaml
+# The StatefulSet's governing headless Service; it also publishes members that are not ready.
+apiVersion: v1
+kind: Service
+metadata:
+  name: meshuptime-peers
+  namespace: meshuptime
+  labels:
+    helm.sh/chart: meshuptime-0.1.0
+    app.kubernetes.io/name: meshuptime
+    app.kubernetes.io/instance: meshuptime
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: mesh
+spec:
+  clusterIP: None
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  publishNotReadyAddresses: true
+  selector:
+    app.kubernetes.io/name: meshuptime
+    app.kubernetes.io/instance: meshuptime
+    app.kubernetes.io/component: mesh
+  ports:
+    - name: gossip
+      port: 8787
+      targetPort: gossip
+      protocol: UDP
+    - name: peer
+      port: 8790
+      targetPort: peer
+      protocol: TCP
+    - name: enroll
+      port: 8791
+      targetPort: enroll
+      protocol: TCP
+
+---
+# Source: meshuptime/templates/mesh/services.yaml
+# The API on ready members only.
+apiVersion: v1
+kind: Service
+metadata:
+  name: meshuptime-api
+  namespace: meshuptime
+  labels:
+    helm.sh/chart: meshuptime-0.1.0
+    app.kubernetes.io/name: meshuptime
+    app.kubernetes.io/instance: meshuptime
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: mesh
+spec:
+  type: ClusterIP
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  selector:
+    app.kubernetes.io/name: meshuptime
+    app.kubernetes.io/instance: meshuptime
+    app.kubernetes.io/component: mesh
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+
+---
+# Source: meshuptime/templates/metrics/service.yaml
+# The members' metrics (/metrics on 9464), on ready members only.
+apiVersion: v1
+kind: Service
+metadata:
+  name: meshuptime-metrics
+  namespace: meshuptime
+  labels:
+    helm.sh/chart: meshuptime-0.1.0
+    app.kubernetes.io/name: meshuptime
+    app.kubernetes.io/instance: meshuptime
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: metrics
+spec:
+  type: ClusterIP
+  ipFamilyPolicy: SingleStack
+  ipFamilies:
+    - IPv6
+  selector:
+    app.kubernetes.io/name: meshuptime
+    app.kubernetes.io/instance: meshuptime
+    app.kubernetes.io/component: mesh
+  ports:
+    - name: metrics
+      port: 9464
+      targetPort: metrics
+      protocol: TCP
+
+---
+# Source: meshuptime/templates/mesh/statefulset.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: meshuptime
+  namespace: meshuptime
+  labels:
+    helm.sh/chart: meshuptime-0.1.0
+    app.kubernetes.io/name: meshuptime
+    app.kubernetes.io/instance: meshuptime
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/component: mesh
+spec:
+  replicas: 2
+  serviceName: meshuptime-peers
+  # Members start together (each waits for a sponsor or founds the mesh) and roll one at a time.
+  podManagementPolicy: Parallel
+  updateStrategy:
+    type: RollingUpdate
+  # A member's volume is its identity: keep it on scale-down and on uninstall.
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: meshuptime
+      app.kubernetes.io/instance: meshuptime
+      app.kubernetes.io/component: mesh
+  template:
+    metadata:
+      labels:
+        helm.sh/chart: meshuptime-0.1.0
+        app.kubernetes.io/name: meshuptime
+        app.kubernetes.io/instance: meshuptime
+        app.kubernetes.io/version: "0.1.0"
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/component: mesh
+      annotations:
+        # Rolls the members when shared configuration changes; scaling alone does not.
+        checksum/config: 5338b33e6afbb62bb3611145cdae96b647cdc8e45905506d806df398cd88dbe8
+    spec:
+      # The pause container is PID 1 and reaps the supervised Corrosion's orphans.
+      shareProcessNamespace: true
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: meshuptime
+                    app.kubernetes.io/instance: meshuptime
+                    app.kubernetes.io/component: mesh
+      containers:
+        - name: meshuptime
+          image: ghcr.io/meshuptime/node:0.1.0
+          imagePullPolicy: IfNotPresent
+          # Each ordinal has its own file; a pod the chart rendered no config for fails fast.
+          args: ["serve", "--config", "/etc/meshuptime/$(POD_NAME).toml"]
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: MESHUPTIME__NODE__NAME
+              value: $(POD_NAME)
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: metrics
+              containerPort: 9464
+              protocol: TCP
+            - name: gossip
+              containerPort: 8787
+              protocol: UDP
+            - name: peer
+              containerPort: 8790
+              protocol: TCP
+            - name: enroll
+              containerPort: 8791
+              protocol: TCP
+          # The API binds once the member has joined and its agent is healthy.
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/meshuptime
+            - name: tmp
+              mountPath: /tmp
+            - name: config
+              mountPath: /etc/meshuptime
+              readOnly: true
+            - name: authority
+              mountPath: /run/secrets/meshuptime/authority
+              readOnly: true
+            - name: join
+              mountPath: /run/secrets/meshuptime/join
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: config
+          configMap:
+            name: meshuptime-config
+        - name: authority
+          secret:
+            secretName: "meshuptime-authority"
+            defaultMode: 0440
+            items:
+              - key: "bundle.json"
+                path: "bundle.json"
+        - name: join
+          secret:
+            secretName: "meshuptime-join-token"
+            defaultMode: 0440
+            items:
+              - key: "token"
+                path: "token"
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        # Only labels that never change: volumeClaimTemplates are immutable.
+        labels:
+          app.kubernetes.io/name: meshuptime
+          app.kubernetes.io/instance: meshuptime
+          app.kubernetes.io/component: mesh
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: "5Gi"

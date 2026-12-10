@@ -1,0 +1,261 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 541e2a9..2e83522 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -964,6 +964,7 @@ dependencies = [
+  "quoted-string",
+  "rand 0.9.2",
+  "rangemap",
++ "rcgen",
+  "reqwest",
+  "rusqlite",
+  "rustls",
+diff --git a/crates/corro-agent/Cargo.toml b/crates/corro-agent/Cargo.toml
+index 6a21524..5622f24 100644
+--- a/crates/corro-agent/Cargo.toml
++++ b/crates/corro-agent/Cargo.toml
+@@ -73,6 +73,7 @@ governor.workspace = true
+ 
+ [dev-dependencies]
+ corro-tests = { path = "../corro-tests" }
++rcgen = { workspace = true }
+ reqwest.workspace = true
+ http-body = { workspace = true }
+ criterion = { version = "0.5", features = ["async_tokio"] }
+diff --git a/crates/corro-agent/src/api/peer/mod.rs b/crates/corro-agent/src/api/peer/mod.rs
+index fd99b48..4f72200 100644
+--- a/crates/corro-agent/src/api/peer/mod.rs
++++ b/crates/corro-agent/src/api/peer/mod.rs
+@@ -259,6 +259,29 @@ fn gossip_crypto_provider(tls: &TlsConfig) -> eyre::Result<Arc<rustls::crypto::C
+     Ok(Arc::new(provider))
+ }
+ 
++/// The revocation lists in `tls.crl_file` (none when it is unset).
++async fn load_crls(
++    tls: &TlsConfig,
++) -> eyre::Result<Vec<rustls::pki_types::CertificateRevocationListDer<'static>>> {
++    let Some(crl_file) = &tls.crl_file else {
++        return Ok(Vec::new());
++    };
++    let data = tokio::fs::read(crl_file)
++        .await
++        .wrap_err_with(|| format!("failed to read {crl_file}"))?;
++    let crls = if crl_file.extension() == Some("der") {
++        vec![rustls::pki_types::CertificateRevocationListDer::from(data)]
++    } else {
++        rustls::pki_types::CertificateRevocationListDer::pem_slice_iter(&data)
++            .collect::<Result<Vec<_>, _>>()
++            .wrap_err_with(|| format!("failed to read CRLs from {crl_file}"))?
++    };
++    if crls.is_empty() {
++        eyre::bail!("no CRL in {crl_file}");
++    }
++    Ok(crls)
++}
++
+ async fn build_quinn_server_config(config: &GossipConfig) -> eyre::Result<quinn::ServerConfig> {
+     let mut server_config = if config.plaintext {
+         quinn_plaintext::server_config()
+@@ -314,6 +337,7 @@ async fn build_quinn_server_config(config: &GossipConfig) -> eyre::Result<quinn:
+                     Arc::new(root_store),
+                     provider.clone(),
+                 )
++                .with_crls(load_crls(tls).await?)
+                 .build()?,
+             )
+         } else {
+@@ -372,8 +396,23 @@ async fn build_quinn_client_config(config: &GossipConfig) -> eyre::Result<quinn:
+                 }
+             }
+ 
+-            client_crypto.with_root_certificates(root_store)
++            let crls = load_crls(tls).await?;
++            if crls.is_empty() {
++                client_crypto.with_root_certificates(root_store)
++            } else {
++                client_crypto.with_webpki_verifier(
++                    rustls::client::WebPkiServerVerifier::builder_with_provider(
++                        Arc::new(root_store),
++                        provider.clone(),
++                    )
++                    .with_crls(crls)
++                    .build()?,
++                )
++            }
+         } else {
++            if tls.crl_file.is_some() {
++                eyre::bail!("crl_file requires ca_file");
++            }
+             if !tls.insecure {
+                 eyre::bail!(
+                     "insecure setting needs to be explicitly true if no ca_file is provided"
+@@ -2543,6 +2582,7 @@ mod tests {
+                 kx_groups: None,
+                 signature_schemes: None,
+                 session_resumption: true,
++                crl_file: None,
+             }),
+             idle_timeout_secs: 30,
+             plaintext: false,
+@@ -2647,6 +2687,7 @@ mod tests {
+                 kx_groups: None,
+                 signature_schemes: None,
+                 session_resumption: true,
++                crl_file: None,
+             }),
+             idle_timeout_secs: 30,
+             plaintext: false,
+@@ -2723,6 +2764,7 @@ mod tests {
+             kx_groups: kx.map(|names| names.iter().map(|n| n.to_string()).collect()),
+             signature_schemes: sigs.map(|names| names.iter().map(|n| n.to_string()).collect()),
+             session_resumption: true,
++            crl_file: None,
+         };
+ 
+         let provider =
+@@ -2789,6 +2831,128 @@ mod tests {
+         Ok(())
+     }
+ 
++    /// A certificate with a known serial, signed by `ca` (ECDSA P-384, like `corrosion tls`).
++    fn issue_with_serial(
++        ca: &rcgen::Certificate,
++        serial: &[u8],
++        ip: Option<std::net::IpAddr>,
++    ) -> eyre::Result<(String, String)> {
++        let mut params = rcgen::CertificateParams::default();
++        params.alg = &rcgen::PKCS_ECDSA_P384_SHA384;
++        params.key_pair = Some(rcgen::KeyPair::generate(&rcgen::PKCS_ECDSA_P384_SHA384)?);
++        params.serial_number = Some(rcgen::SerialNumber::from_slice(serial));
++        params.subject_alt_names = ip.into_iter().map(rcgen::SanType::IpAddress).collect();
++        let cert = rcgen::Certificate::from_params(params)?;
++        Ok((
++            cert.serialize_pem_with_signer(ca)?,
++            cert.serialize_private_key_pem(),
++        ))
++    }
++
++    /// A CRL signed by `ca` that revokes `serials`.
++    fn crl_revoking(ca: &rcgen::Certificate, serials: &[&[u8]]) -> eyre::Result<String> {
++        let now = time::OffsetDateTime::now_utc();
++        let params = rcgen::CertificateRevocationListParams {
++            this_update: now - time::Duration::minutes(5),
++            next_update: now + time::Duration::days(1),
++            crl_number: rcgen::SerialNumber::from_slice(&[1]),
++            issuing_distribution_point: None,
++            revoked_certs: serials
++                .iter()
++                .map(|serial| rcgen::RevokedCertParams {
++                    serial_number: rcgen::SerialNumber::from_slice(serial),
++                    revocation_time: now - time::Duration::minutes(1),
++                    reason_code: None,
++                    invalidity_date: None,
++                })
++                .collect(),
++            alg: &rcgen::PKCS_ECDSA_P384_SHA384,
++            key_identifier_method: rcgen::KeyIdMethod::Sha384,
++        };
++        Ok(rcgen::CertificateRevocationList::from_params(params)?.serialize_pem_with_signer(ca)?)
++    }
++
++    #[tokio::test]
++    async fn test_gossip_tls_crl() -> eyre::Result<()> {
++        let tmpdir = TempDir::new()?;
++        let dir = Utf8PathBuf::from(tmpdir.path().display().to_string());
++        let ca = generate_ca()?;
++        let (server_cert, server_key) =
++            issue_with_serial(&ca, &[0x07, 0xd1], Some("127.0.0.1".parse()?))?;
++        let (revoked_cert, revoked_key) = issue_with_serial(&ca, &[0x03, 0xe9], None)?;
++        let (kept_cert, kept_key) = issue_with_serial(&ca, &[0x03, 0xea], None)?;
++        for (name, contents) in [
++            ("ca.pem", ca.serialize_pem()?),
++            ("cert.pem", server_cert),
++            ("cert.key", server_key),
++            ("revoked.pem", revoked_cert),
++            ("revoked.key", revoked_key),
++            ("kept.pem", kept_cert),
++            ("kept.key", kept_key),
++            ("crl.pem", crl_revoking(&ca, &[&[0x03, 0xe9]])?),
++            ("crl-server.pem", crl_revoking(&ca, &[&[0x07, 0xd1]])?),
++            ("crl-none.pem", crl_revoking(&ca, &[])?),
++            ("crl-other-ca.pem", crl_revoking(&generate_ca()?, &[])?),
++        ] {
++            tokio::fs::write(dir.join(name), contents).await?;
++        }
++        let config = |client: &str, crl: Option<&str>| GossipConfig {
++            bind_addr: "127.0.0.1:0".parse().unwrap(),
++            client_addr: DEFAULT_GOSSIP_CLIENT_ADDR,
++            external_addr: None,
++            bootstrap: vec![],
++            tls: Some(TlsConfig {
++                cert_file: dir.join("cert.pem"),
++                key_file: dir.join("cert.key"),
++                ca_file: Some(dir.join("ca.pem")),
++                client: Some(TlsClientConfig {
++                    cert_file: dir.join(format!("{client}.pem")),
++                    key_file: dir.join(format!("{client}.key")),
++                }),
++                insecure: false,
++                kx_groups: None,
++                signature_schemes: None,
++                session_resumption: false,
++                crl_file: crl.map(|name| dir.join(name)),
++            }),
++            idle_timeout_secs: 30,
++            plaintext: false,
++            max_mtu: None,
++            disable_gso: false,
++            member_id: None,
++        };
++
++        // A server holding the CRL refuses the revoked client certificate, not the other one.
++        gossip_handshake(&config("kept", Some("crl.pem")), &config("kept", None)).await?;
++        assert!(
++            gossip_handshake(&config("kept", Some("crl.pem")), &config("revoked", None))
++                .await
++                .is_err()
++        );
++        // Without the CRL the revoked certificate is still accepted: the list is what refuses it.
++        gossip_handshake(&config("kept", None), &config("revoked", None)).await?;
++        // A client holding a CRL that revokes the server's certificate refuses the server.
++        assert!(
++            gossip_handshake(&config("kept", None), &config("kept", Some("crl-server.pem")))
++                .await
++                .is_err()
++        );
++        gossip_handshake(&config("kept", None), &config("kept", Some("crl-none.pem"))).await?;
++        // A CRL from another CA leaves the status unknown, which is refused.
++        assert!(gossip_handshake(
++            &config("kept", Some("crl-other-ca.pem")),
++            &config("kept", None)
++        )
++        .await
++        .is_err());
++        // A configured file that holds no CRL fails the endpoint instead of disabling the check.
++        tokio::fs::write(dir.join("empty.pem"), "").await?;
++        assert!(gossip_server_endpoint(&config("kept", Some("empty.pem")))
++            .await
++            .is_err());
++        Ok(())
++    }
++
+     #[tokio::test]
+     async fn test_gossip_tls_signature_schemes() -> eyre::Result<()> {
+         let tmpdir = TempDir::new()?;
+diff --git a/crates/corro-types/src/config.rs b/crates/corro-types/src/config.rs
+index 46a0535..02dc189 100755
+--- a/crates/corro-types/src/config.rs
++++ b/crates/corro-types/src/config.rs
+@@ -350,6 +350,12 @@ pub struct TlsConfig {
+     /// issued or used, so every connection authenticates with certificates.
+     #[serde(default = "default_as_true")]
+     pub session_resumption: bool,
++
++    /// Certificate revocation lists issued by the CA in `ca_file` (PEM, or DER with a `.der`
++    /// extension). When set, a peer whose certificate is revoked, or whose revocation status
++    /// the lists cannot establish, is refused in both directions. Read at startup.
++    #[serde(default)]
++    pub crl_file: Option<Utf8PathBuf>,
+ }
+ 
+ #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -1,0 +1,32 @@
+---
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+const href = Astro.locals.markdownHref;
+---
+
+<Default />
+{
+  href && (
+    <div class="mu-page-actions not-content">
+      <button type="button" data-copy-markdown={href}>
+        <span data-label>Copy as Markdown</span>
+      </button>
+      <a href={href} type="text/markdown">View Markdown</a>
+    </div>
+  )
+}
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy-markdown]')) {
+    const label = button.querySelector('[data-label]')!;
+    button.addEventListener('click', async () => {
+      try {
+        const res = await fetch(button.dataset.copyMarkdown!);
+        await navigator.clipboard.writeText(await res.text());
+        label.textContent = 'Copied';
+      } catch {
+        label.textContent = 'Copy failed';
+      }
+      setTimeout(() => (label.textContent = 'Copy as Markdown'), 2000);
+    });
+  }
+</script>

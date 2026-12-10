@@ -1,0 +1,23 @@
+# Internet-facing example. Keep the node listeners private. Mount persistent Caddy certificate
+# storage. The ask endpoint is reached over the private network and refuses unpublished domains.
+{
+	on_demand_tls {
+		ask {$MU_DOMAIN_CHECK_URL:http://node:8081/api/v1/public/domains/check}
+	}
+	servers {
+		timeouts {
+			read_header 10s
+		}
+	}
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	reverse_proxy {$MU_PUBLIC_UPSTREAMS:node:8081} {
+		health_uri /_readyz
+		health_interval 5s
+		health_timeout 2s
+	}
+}

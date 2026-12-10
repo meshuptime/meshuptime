@@ -1,0 +1,227 @@
+{{- include "meshuptime.validate" . }}
+{{- $f := include "meshuptime.fullname" . }}
+{{- $m := .Values.mesh }}
+{{- /* What rolls the members: the configuration they share (ordinal 0's, in a mesh of one, so
+     scaling rolls nothing) and, with a LoadBalancer each, every member's address, which only
+     that member's own config holds. A running member would otherwise keep advertising an
+     address its Service no longer has. Spares in the list count too. */}}
+{{- $rolls := include "meshuptime.nodeToml" (list . 0 1) }}
+{{- if eq $m.exposure.mode "loadBalancer" }}
+{{- $rolls = printf "%s\n%s" $rolls (toJson $m.exposure.loadBalancer.ips) }}
+{{- end }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $f }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "meshuptime.mesh.labels" . | nindent 4 }}
+spec:
+  replicas: {{ int $m.replicas }}
+  serviceName: {{ $f }}-peers
+  # Members start together (each waits for a sponsor or founds the mesh) and roll one at a time.
+  podManagementPolicy: Parallel
+  updateStrategy:
+    type: RollingUpdate
+    {{- with $m.rolloutPartition }}
+    rollingUpdate:
+      partition: {{ int . }}
+    {{- end }}
+  # A member's volume is its identity: keep it on scale-down and on uninstall.
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  selector:
+    matchLabels:
+      {{- include "meshuptime.mesh.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "meshuptime.mesh.labels" . | nindent 8 }}
+        {{- with $m.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        # Rolls the members when shared configuration changes; scaling alone does not.
+        checksum/config: {{ $rolls | sha256sum }}
+        {{- with $m.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      # The pause container is PID 1 and reaps the supervised Corrosion's orphans.
+      shareProcessNamespace: true
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ int $m.terminationGracePeriodSeconds }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with $m.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $m.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      affinity:
+        {{- if $m.affinity }}
+        {{- toYaml $m.affinity | nindent 8 }}
+        {{- else }}
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    {{- include "meshuptime.mesh.selectorLabels" . | nindent 20 }}
+        {{- end }}
+      {{- with $m.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: meshuptime
+          image: {{ include "meshuptime.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # Each ordinal has its own file; a pod the chart rendered no config for fails fast.
+          args: ["serve", "--config", "/etc/meshuptime/$(POD_NAME).toml"]
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: MESHUPTIME__NODE__NAME
+              value: $(POD_NAME)
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: metrics
+              containerPort: 9464
+              protocol: TCP
+            - name: gossip
+              containerPort: 8787
+              protocol: UDP
+            - name: peer
+              containerPort: 8790
+              protocol: TCP
+            - name: enroll
+              containerPort: 8791
+              protocol: TCP
+          # The API binds once the member has joined and its agent is healthy.
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 5
+            failureThreshold: {{ div (int $m.startupBudgetSeconds) 5 }}
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 10
+          {{- with $m.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/meshuptime
+            - name: tmp
+              mountPath: /tmp
+            - name: config
+              mountPath: /etc/meshuptime
+              readOnly: true
+            - name: authority
+              mountPath: /run/secrets/meshuptime/authority
+              readOnly: true
+            - name: join
+              mountPath: /run/secrets/meshuptime/join
+              readOnly: true
+            {{- if $m.bootstrapToken.existingSecret }}
+            - name: bootstrap
+              mountPath: /run/secrets/meshuptime/bootstrap
+              readOnly: true
+            {{- end }}
+            {{- if eq $m.bootstrap.mode "join" }}
+            - name: package
+              mountPath: /run/secrets/meshuptime/package
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: config
+          configMap:
+            name: {{ $f }}-config
+        - name: authority
+          secret:
+            secretName: {{ $m.authority.existingSecret | quote }}
+            defaultMode: 0440
+            items:
+              - key: {{ $m.authority.key | quote }}
+                path: {{ $m.authority.key | quote }}
+        - name: join
+          secret:
+            secretName: {{ $m.joinToken.existingSecret | quote }}
+            defaultMode: 0440
+            items:
+              - key: {{ $m.joinToken.key | quote }}
+                path: {{ $m.joinToken.key | quote }}
+        {{- if $m.bootstrapToken.existingSecret }}
+        - name: bootstrap
+          secret:
+            secretName: {{ $m.bootstrapToken.existingSecret | quote }}
+            defaultMode: 0440
+            items:
+              - key: {{ $m.bootstrapToken.key | quote }}
+                path: {{ $m.bootstrapToken.key | quote }}
+        {{- end }}
+        {{- if eq $m.bootstrap.mode "join" }}
+        # Only ordinal 0's config reads it (auto_join.package_file); every pod mounts it.
+        - name: package
+          secret:
+            secretName: {{ $m.bootstrap.joinPackage.existingSecret | quote }}
+            defaultMode: 0440
+            items:
+              - key: {{ $m.bootstrap.joinPackage.key | quote }}
+                path: {{ $m.bootstrap.joinPackage.key | quote }}
+        {{- end }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        # Only labels that never change: volumeClaimTemplates are immutable.
+        labels:
+          {{- include "meshuptime.mesh.selectorLabels" . | nindent 10 }}
+      spec:
+        accessModes:
+          {{- toYaml $m.persistence.accessModes | nindent 10 }}
+        {{- if eq $m.persistence.storageClass "-" }}
+        storageClassName: ""
+        {{- else if $m.persistence.storageClass }}
+        storageClassName: {{ $m.persistence.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $m.persistence.size | quote }}

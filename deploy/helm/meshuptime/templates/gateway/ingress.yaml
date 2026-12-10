@@ -1,0 +1,54 @@
+{{- if and .Values.gateway.enabled (eq .Values.gateway.kind "ingress") }}
+{{- include "meshuptime.validate" . }}
+{{- $f := include "meshuptime.fullname" . }}
+{{- $g := .Values.gateway }}
+{{- $web := .Values.web.enabled }}
+{{- $backend := printf "%s-%s" $f (ternary "web" "api" $web) }}
+{{- /* The same paths for every host. */}}
+{{- $paths := list (dict "path" "/api" "type" "Prefix") (dict "path" "/docs" "type" "Prefix") (dict "path" "/openapi.json" "type" "Exact") }}
+{{- if $web }}
+{{- $paths = list (dict "path" "/" "type" "Prefix") }}
+{{- end }}
+# With the web component everything goes to it (it serves the console and proxies the API);
+# otherwise only the API's paths reach the members' API Service. Never the mesh's own ports.
+# An Ingress has no standard request timeout: long-lived streams (SSE) need the controller's own
+# annotation, set in gateway.ingress.annotations (gateway.timeouts applies to an HTTPRoute).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $f }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "meshuptime.labels" . | nindent 4 }}
+  {{- with $g.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with $g.ingress.className }}
+  ingressClassName: {{ . | quote }}
+  {{- end }}
+  {{- with $g.ingress.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    {{- range $host := ($g.hostnames | default (list "")) }}
+    {{- if $host }}
+    - host: {{ $host | quote }}
+      http:
+    {{- else }}
+    - http:
+    {{- end }}
+        paths:
+          {{- range $p := $paths }}
+          - path: {{ $p.path }}
+            pathType: {{ $p.type }}
+            backend:
+              service:
+                name: {{ $backend }}
+                port:
+                  number: 8080
+          {{- end }}
+    {{- end }}
+{{- end }}

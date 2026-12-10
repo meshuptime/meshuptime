@@ -1,0 +1,8 @@
+# expect: matchLabels
+# Layered over tests/values/default.yaml: an empty selector would select every namespace or pod
+# in Kubernetes, not nobody, so networkPolicy.metricsFrom rejects it; leave the selector out instead.
+networkPolicy:
+  enabled: true
+  metricsFrom:
+    namespaceSelector:
+      matchLabels: {}

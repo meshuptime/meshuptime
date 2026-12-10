@@ -1,0 +1,10 @@
+# Three full members with the three Secrets: the authority bundle, the join token and the
+# (optional) bootstrap token. Everything else keeps its default.
+mesh:
+  replicas: 3
+  authority:
+    existingSecret: meshuptime-authority
+  joinToken:
+    existingSecret: meshuptime-join-token
+  bootstrapToken:
+    existingSecret: meshuptime-bootstrap-token

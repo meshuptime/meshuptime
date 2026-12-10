@@ -1,0 +1,21 @@
+# Build contexts are the repository root; keep them small and free of local state.
+target/
+.dev/
+.git/
+.cargo-home/
+.ci-rust-tools/
+.claude/
+**/.DS_Store
+deploy/compose/.generated*/
+benchmarks/results/
+site/node_modules/
+site/dist/
+.pnpm-store/
+apps/web/node_modules
+apps/web/dist
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/*.log
+site/.taste-skill/
+sdk/typescript/node_modules/
+sdk/typescript/dist/

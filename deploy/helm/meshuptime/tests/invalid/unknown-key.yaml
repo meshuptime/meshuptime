@@ -1,0 +1,4 @@
+# expect: additional properties
+# Layered over tests/values/default.yaml: a misspelt key is rejected, not ignored.
+mesh:
+  replica: 5

@@ -1,0 +1,4 @@
+# expect: ipFamily
+# Layered over tests/values/default.yaml: one family, IPv4 or IPv6 (dual-stack is not supported).
+mesh:
+  ipFamily: DualStack

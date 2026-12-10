@@ -1,0 +1,87 @@
+# Every mesh value this chart renders, set away from its default: two members in one zone,
+# passkeys, trusted proxies, server settings through mesh.config, a pinned digest, scheduling and
+# storage. mesh.config also sets keys the chart owns (mesh.mode, auto_join.may_init): the chart's
+# values must win.
+image:
+  digest: sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+  pullPolicy: Always
+imagePullSecrets:
+  - name: registry-credentials
+clusterDomain: k8s.example
+mesh:
+  rolloutPartition: 1
+  replicas: 2
+  region: eu-central
+  zone: eu-central-1a
+  authority:
+    existingSecret: mu-authority
+    key: authority.json
+  joinToken:
+    existingSecret: mu-join
+    key: join-token
+  bootstrapToken:
+    existingSecret: mu-bootstrap
+    key: bootstrap-token
+  persistence:
+    storageClass: fast-ssd
+    size: 20Gi
+    accessModes: [ReadWriteOncePod]
+  passkeys:
+    rpId: monitor.example.com
+    rpName: Example monitoring
+    origins:
+      - https://monitor.example.com
+  trustedProxies:
+    - 10.42.0.0/16
+    - fd00::/8
+  config:
+    log:
+      filter: info,meshuptime=debug
+    mesh:
+      mode: standalone
+      heartbeat_interval_ms: 2000
+    node:
+      labels:
+        tier: edge
+    orchestration:
+      cert_validity_ms: 2592000000
+      renew_at_percent: 50
+      auto_join:
+        may_init: true
+        retry_ms: 5000
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  nodeSelector:
+    kubernetes.io/os: linux
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: monitoring
+      effect: NoSchedule
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: node-role.example.com/monitoring
+                operator: Exists
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/instance: meshuptime
+          app.kubernetes.io/component: mesh
+  podAnnotations:
+    example.com/team: sre
+  podLabels:
+    team: sre
+  pdb:
+    enabled: false
+  startupBudgetSeconds: 600
+  terminationGracePeriodSeconds: 90

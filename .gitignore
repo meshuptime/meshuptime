@@ -1,0 +1,18 @@
+/target
+deploy/compose/.generated*/
+benchmarks/results/
+.DS_Store
+
+# Local dev runtime (binaries, data, secrets, logs)
+/.dev/
+
+# Local build caches
+/.cargo-home/
+/.ci-rust-tools/
+/ci/__pycache__/
+
+# CI keeps the pnpm store inside the project (cached between jobs)
+/.pnpm-store/
+
+# Local compose overrides
+/.env

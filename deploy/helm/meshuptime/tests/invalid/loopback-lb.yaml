@@ -1,0 +1,6 @@
+# expect: must be a routable member address
+mesh:
+  replicas: 1
+  exposure:
+    mode: loadBalancer
+    loadBalancer: {ips: [127.1.2.3], sourceRanges: [192.0.2.0/24]}

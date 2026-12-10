@@ -1,0 +1,42 @@
+# The values `cargo xtask helm e2e` installs on its k3d cluster: the node and web images built from
+# this checkout and imported into the cluster, the Secrets the harness creates, and small requests.
+# Not a golden set (those live in tests/values/). `--image <ref>` and `--web-image <ref>` override
+# image.* and web.image.* on the command line. The web console stays off until scenario 12
+# switches it on (with its cookie Secret, which that scenario creates).
+image:
+  repository: meshuptime/node
+  tag: dev
+  pullPolicy: Never
+mesh:
+  replicas: 3
+  authority:
+    existingSecret: mu-e2e-authority
+  joinToken:
+    existingSecret: mu-e2e-join-token
+  bootstrapToken:
+    existingSecret: mu-e2e-bootstrap-token
+  persistence:
+    size: 1Gi
+  # So the enrollment link first-run setup issues starts a passkey ceremony (scenario 14 checks
+  # the start through a port-forward; the finish needs a browser).
+  passkeys:
+    rpId: localhost
+    origins:
+      - http://localhost:8080
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+web:
+  image:
+    repository: meshuptime/web
+    tag: dev
+    pullPolicy: Never
+  replicas: 2
+  cookieSecret:
+    existingSecret: mu-e2e-web-cookie
+    key: secret
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi

@@ -1,0 +1,5 @@
+# expect: kind
+# Layered over tests/values/default.yaml: only httpRoute and ingress are gateway kinds.
+gateway:
+  enabled: true
+  kind: tcpRoute

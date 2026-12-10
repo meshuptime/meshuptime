@@ -1,0 +1,22 @@
+[package]
+name = "meshuptime-telemetry"
+description = "Node-local monitoring history: observations, hourly rollups and retention (SQLite)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+meshuptime-domain = { path = "../domain" }
+rusqlite.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

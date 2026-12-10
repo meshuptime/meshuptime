@@ -1,0 +1,26 @@
+[package]
+name = "meshuptime-distributed-tests"
+description = "Distributed tests on an orchestrated Docker mesh (deploy/compose/mesh.yml)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# Needs Docker and the images (`cargo xtask image`); run with `cargo xtask test distributed`.
+distributed = []
+
+[dependencies]
+anyhow.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+xtask = { path = "../../xtask" }
+
+[[test]]
+name = "mesh"
+required-features = ["distributed"]
+
+[lints]
+workspace = true

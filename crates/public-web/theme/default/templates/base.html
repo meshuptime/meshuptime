@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+{% block meta %}{% endblock %}
+<title>{% block title %}Status{% endblock %}</title>
+<link rel="stylesheet" href="{{ urls.assets }}/style.css">
+<link rel="icon" type="image/svg+xml" href="{{ urls.assets }}/favicon.svg">
+</head>
+<body>
+{% if preview %}
+<p class="preview-banner" role="note">Preview — not published</p>
+{% endif %}
+<div class="shell">
+{% block header %}{% endblock %}
+<main id="mu-main">
+{% block main %}{% endblock %}
+</main>
+<footer class="footer">
+{% block footer %}{% endblock %}
+<p class="powered">Powered by meshuptime</p>
+</footer>
+</div>
+</body>
+</html>

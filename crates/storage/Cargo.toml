@@ -1,0 +1,32 @@
+[package]
+name = "meshuptime-storage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+memory = ["dep:tokio"]
+contract = []
+
+[dependencies]
+meshuptime-domain = { path = "../domain" }
+async-trait.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, optional = true }
+uuid.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+# Test builds always get the in-memory store and the contract suite, so a plain
+# `cargo test --workspace` runs `tests/memory_contract.rs`.
+meshuptime-storage = { path = ".", features = ["memory", "contract"] }
+tokio.workspace = true
+
+[[test]]
+name = "memory_contract"
+required-features = ["memory", "contract"]
+
+[lints]
+workspace = true

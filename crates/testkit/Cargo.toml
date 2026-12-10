@@ -1,0 +1,31 @@
+[package]
+name = "meshuptime-testkit"
+description = "Test-only harness: native pinned Corrosion processes and clusters"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+integration = []
+
+[dependencies]
+base64.workspace = true
+p256 = { version = "0.14", default-features = false, features = ["ecdsa", "std"] }
+sha2.workspace = true
+nix = { version = "0.32", features = ["signal"] }
+rand.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+url.workspace = true
+
+[[test]]
+name = "harness"
+required-features = ["integration"]
+
+[lints]
+workspace = true

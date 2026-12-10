@@ -1,0 +1,14 @@
+{{- if .Values.mesh.pdb.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "meshuptime.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "meshuptime.mesh.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: {{ .Values.mesh.pdb.maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "meshuptime.mesh.selectorLabels" . | nindent 6 }}
+{{- end }}

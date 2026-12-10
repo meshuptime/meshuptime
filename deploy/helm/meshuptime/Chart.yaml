@@ -1,0 +1,24 @@
+apiVersion: v2
+name: meshuptime
+description: >-
+  Mesh-native uptime monitoring: a StatefulSet of full meshuptime members that form, join and
+  scale their mesh from configuration.
+type: application
+home: https://www.meshuptime.dev
+sources:
+  - https://github.com/meshuptime/meshuptime
+annotations:
+  org.opencontainers.image.source: https://github.com/meshuptime/meshuptime
+# The chart version tracks the project release; appVersion is the node image tag. Release packaging
+# (cargo xtask helm package) sets both from the tag vX.Y.Z and stamps the image digests in. Here they
+# are placeholders: no image is pushed as node:0.1.0, so an install from this directory sets
+# image.tag or image.digest (and web.image.*).
+version: 0.1.0
+appVersion: "0.1.0"
+# The StatefulSet's persistentVolumeClaimRetentionPolicy is on by default from 1.27 (beta) and GA
+# in 1.32. Renders and kubeconform target 1.35.
+kubeVersion: ">=1.30.0-0"
+keywords:
+  - uptime
+  - monitoring
+  - mesh

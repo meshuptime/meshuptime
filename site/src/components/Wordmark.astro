@@ -1,0 +1,66 @@
+---
+/** The meshuptime mark (inline, so its edges follow the theme) and the two-tone wordmark. */
+interface Props {
+  href?: string;
+  size?: 'nav' | 'hero';
+  class?: string;
+}
+const { href = '/', size = 'nav', class: className } = Astro.props;
+---
+
+<a href={href} class:list={['mu-wordmark', `mu-wordmark--${size}`, className]} aria-label="meshuptime home">
+  <svg class="mu-mark" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+    <g class="mu-mark-edges" fill="none" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M60 12 L101.6 36 L101.6 84 L60 108 L18.4 84 L18.4 36 Z"></path>
+      <path d="M60 60 L60 12 M60 60 L18.4 36 M60 60 L101.6 36 M60 60 L18.4 84 M60 60 L101.6 84"></path>
+    </g>
+    <g class="mu-mark-nodes">
+      <circle cx="60" cy="12" r="8.5"></circle>
+      <circle cx="101.6" cy="36" r="8.5"></circle>
+      <circle cx="101.6" cy="84" r="8.5"></circle>
+      <circle cx="60" cy="108" r="8.5"></circle>
+      <circle cx="18.4" cy="84" r="8.5"></circle>
+      <circle cx="18.4" cy="36" r="8.5"></circle>
+      <circle cx="60" cy="60" r="8.5"></circle>
+    </g>
+  </svg>
+  <span class="mu-wordmark-text" translate="no">mesh<b>uptime</b></span>
+</a>
+
+<style>
+  .mu-wordmark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55em;
+    color: var(--mu-ink, var(--sl-color-white));
+    text-decoration: none;
+    white-space: nowrap;
+    font-family: var(--mu-font-display, inherit);
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+  .mu-wordmark--nav {
+    font-size: 1.3rem;
+  }
+  .mu-wordmark--hero {
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+  }
+  .mu-mark {
+    width: 1.45em;
+    height: 1.45em;
+    flex: none;
+  }
+  .mu-mark-edges {
+    stroke: var(--mu-edge, currentColor);
+  }
+  .mu-mark-nodes {
+    fill: var(--mu-green, #4fbf86);
+  }
+  .mu-wordmark-text {
+    font-weight: 400;
+  }
+  .mu-wordmark-text b {
+    font-weight: 700;
+    color: var(--mu-green, #4fbf86);
+  }
+</style>

@@ -1,0 +1,4 @@
+# expect: replicas
+# Layered over tests/values/default.yaml: a mesh has at least one member.
+mesh:
+  replicas: 0

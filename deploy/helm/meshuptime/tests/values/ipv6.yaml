@@ -1,0 +1,14 @@
+# An IPv6 cluster: every listener binds [::], and every Service of the members is single-stack
+# IPv6, so each member's own Service name resolves to the one IPv6 address it advertises. With the
+# metrics Service.
+mesh:
+  replicas: 2
+  ipFamily: IPv6
+  authority:
+    existingSecret: meshuptime-authority
+  joinToken:
+    existingSecret: meshuptime-join-token
+  trustedProxies:
+    - fd00:10:42::/56
+metrics:
+  enabled: true

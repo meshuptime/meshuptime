@@ -1,0 +1,2 @@
+# expect: /gateway/timeouts/request
+gateway: {timeouts: {request: 1.5s}}

@@ -1,0 +1,140 @@
+{{- include "meshuptime.validate" . }}
+{{- $f := include "meshuptime.fullname" . }}
+{{- $lb := .Values.mesh.exposure.loadBalancer }}
+{{- /* A member's own Service outlives scaling down (and uninstall), like its volume: a member
+     that comes back gets its address back, and with it the certificate and gossip identity it
+     already has. */}}
+{{- $keep := dict "helm.sh/resource-policy" "keep" }}
+{{- range $i := until (int .Values.mesh.replicas) }}
+{{- if eq $.Values.mesh.exposure.mode "loadBalancer" }}
+{{- $ip := index $lb.ips $i }}
+# Ordinal {{ $i }}'s own Service: a LoadBalancer at the address the member advertises, for the
+# mesh's ports only (never the API), reachable only from sourceRanges. Local traffic policy keeps
+# the peer's source address, which per-address limits, sourceRanges and spanningCIDRs act on. It
+# publishes the pod before it is ready, because a starting member dials its own address and
+# joiners must reach members that are not ready yet. Kept on scale-down and uninstall.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $f }}-{{ $i }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "meshuptime.mesh.labels" $ | nindent 4 }}
+  annotations:
+    {{- toYaml (merge (deepCopy ($lb.annotations | default dict)) $keep) | nindent 4 }}
+spec:
+  type: LoadBalancer
+  {{- with $lb.loadBalancerClass }}
+  loadBalancerClass: {{ . | quote }}
+  {{- end }}
+  loadBalancerIP: {{ $ip | quote }}
+  loadBalancerSourceRanges:
+    {{- toYaml $lb.sourceRanges | nindent 4 }}
+  externalTrafficPolicy: Local
+  {{- include "meshuptime.ipFamilies" $ | nindent 2 }}
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "meshuptime.mesh.selectorLabels" $ | nindent 4 }}
+    statefulset.kubernetes.io/pod-name: {{ $f }}-{{ $i }}
+  ports:
+    - name: gossip
+      port: 8787
+      targetPort: gossip
+      protocol: UDP
+    - name: peer
+      port: 8790
+      targetPort: peer
+      protocol: TCP
+    - name: enroll
+      port: 8791
+      targetPort: enroll
+      protocol: TCP
+---
+{{- else }}
+# Ordinal {{ $i }}'s own Service: its ClusterIP is the member's stable gossip address (a recreated
+# pod gets it back, and so does a member scaled down and back up: the Service is kept). It
+# publishes the pod before it is ready, because a starting member dials its own address and
+# joiners must reach members that are not ready yet.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $f }}-{{ $i }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "meshuptime.mesh.labels" $ | nindent 4 }}
+  annotations:
+    {{- toYaml $keep | nindent 4 }}
+spec:
+  type: ClusterIP
+  # The gossip name must resolve to exactly one address.
+  {{- include "meshuptime.ipFamilies" $ | nindent 2 }}
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "meshuptime.mesh.selectorLabels" $ | nindent 4 }}
+    statefulset.kubernetes.io/pod-name: {{ $f }}-{{ $i }}
+  ports:
+    - name: gossip
+      port: 8787
+      targetPort: gossip
+      protocol: UDP
+    - name: peer
+      port: 8790
+      targetPort: peer
+      protocol: TCP
+    - name: enroll
+      port: 8791
+      targetPort: enroll
+      protocol: TCP
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP
+---
+{{- end }}
+{{- end }}
+# The StatefulSet's governing headless Service; it also publishes members that are not ready.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $f }}-peers
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "meshuptime.mesh.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  {{- include "meshuptime.ipFamilies" . | nindent 2 }}
+  publishNotReadyAddresses: true
+  selector:
+    {{- include "meshuptime.mesh.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: gossip
+      port: 8787
+      targetPort: gossip
+      protocol: UDP
+    - name: peer
+      port: 8790
+      targetPort: peer
+      protocol: TCP
+    - name: enroll
+      port: 8791
+      targetPort: enroll
+      protocol: TCP
+---
+# The API on ready members only.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $f }}-api
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "meshuptime.mesh.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  {{- include "meshuptime.ipFamilies" . | nindent 2 }}
+  selector:
+    {{- include "meshuptime.mesh.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+      protocol: TCP

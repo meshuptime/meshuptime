@@ -1,0 +1,91 @@
+# An orchestrated mesh on one Docker host (ADR-0017): every node is the all-in-one node image,
+# so each runs its own post-quantum Corrosion agent. `cargo xtask cluster up` drives it:
+# node-a runs `serve --init`; b, c (and d, profile `join`) run `serve --join` with a package
+# created on a running member (`meshuptime node enroll`), C's through B to exercise relaying.
+#
+# Generated files live in ${MESH_DIR} (xtask writes them): per-node config.toml, the bootstrap
+# admin token, and enrollment packages. The CA key never leaves node-a's volume.
+
+name: ${COMPOSE_PROJECT_NAME:-meshuptime}
+
+x-node: &node
+  image: ${MESHUPTIME_NODE_IMAGE:-meshuptime/node:dev}
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  stop_grace_period: 40s
+  restart: unless-stopped
+
+services:
+  node-a:
+    <<: *node
+    command: ["serve", "--init", "--config", "/etc/meshuptime/config.toml"]
+    volumes:
+      - node-a-data:/var/lib/meshuptime
+      - ${MESH_DIR}/a/config.toml:/etc/meshuptime/config.toml:ro
+      - ${MESH_DIR}/bootstrap.token:/run/secrets/bootstrap.token:ro
+    networks:
+      mesh:
+        ipv4_address: ${NODE_A_IP}
+    ports:
+      - "127.0.0.1::8080"
+
+  node-b:
+    <<: *node
+    command: ["serve", "--join", "/run/secrets/enrollment", "--config", "/etc/meshuptime/config.toml"]
+    volumes:
+      - node-b-data:/var/lib/meshuptime
+      - ${MESH_DIR}/b/config.toml:/etc/meshuptime/config.toml:ro
+      - ${MESH_DIR}/b/enrollment.package:/run/secrets/enrollment:ro
+      - ${MESH_DIR}/bootstrap.token:/run/secrets/bootstrap.token:ro
+    networks:
+      mesh:
+        ipv4_address: ${NODE_B_IP}
+    ports:
+      - "127.0.0.1::8080"
+    profiles: ["b"]
+
+  node-c:
+    <<: *node
+    command: ["serve", "--join", "/run/secrets/enrollment", "--config", "/etc/meshuptime/config.toml"]
+    volumes:
+      - node-c-data:/var/lib/meshuptime
+      - ${MESH_DIR}/c/config.toml:/etc/meshuptime/config.toml:ro
+      - ${MESH_DIR}/c/enrollment.package:/run/secrets/enrollment:ro
+      - ${MESH_DIR}/bootstrap.token:/run/secrets/bootstrap.token:ro
+    networks:
+      mesh:
+        ipv4_address: ${NODE_C_IP}
+    ports:
+      - "127.0.0.1::8080"
+    profiles: ["c"]
+
+  node-d:
+    <<: *node
+    command: ["serve", "--join", "/run/secrets/enrollment", "--config", "/etc/meshuptime/config.toml"]
+    volumes:
+      - node-d-data:/var/lib/meshuptime
+      - ${MESH_DIR}/d/config.toml:/etc/meshuptime/config.toml:ro
+      - ${MESH_DIR}/d/enrollment.package:/run/secrets/enrollment:ro
+      - ${MESH_DIR}/bootstrap.token:/run/secrets/bootstrap.token:ro
+    networks:
+      mesh:
+        ipv4_address: ${NODE_D_IP}
+    ports:
+      - "127.0.0.1::8080"
+    profiles: ["d"]
+
+networks:
+  mesh:
+    ipam:
+      config:
+        - subnet: ${MESH_SUBNET}
+
+volumes:
+  node-a-data:
+  node-b-data:
+  node-c-data:
+  node-d-data:

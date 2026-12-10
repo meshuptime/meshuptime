@@ -1,0 +1,93 @@
+{{- if .Values.web.enabled }}
+{{- include "meshuptime.validate" . }}
+{{- $f := include "meshuptime.fullname" . }}
+{{- $w := .Values.web }}
+# The admin console: Caddy serves the SPA and proxies the API to every ready member (the A records
+# of <f>-api-headless, re-resolved every 30 s), keeping each client on one member with the mu_lb
+# cookie. Its key comes from the Secret every replica shares (the image's interface is the env).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $f }}-web
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "meshuptime.web.labels" . | nindent 4 }}
+spec:
+  replicas: {{ int $w.replicas }}
+  selector:
+    matchLabels:
+      {{- include "meshuptime.web.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "meshuptime.web.labels" . | nindent 8 }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: {{ include "meshuptime.web.image" . }}
+          imagePullPolicy: {{ $w.image.pullPolicy }}
+          env:
+            {{- with $w.trustedProxies }}
+            - name: MU_GATEWAY_CIDRS
+              value: {{ join " " . | quote }}
+            {{- end }}
+            - name: MU_API_DNS
+              value: {{ printf "%s-api-headless.%s.svc.%s" $f .Release.Namespace .Values.clusterDomain }}
+            - name: MU_API_PORT
+              value: "8080"
+            - name: MU_LB_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $w.cookieSecret.existingSecret | quote }}
+                  key: {{ $w.cookieSecret.key | quote }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          # The SPA's shell, served from the image: never proxied, so the console stays Ready
+          # while no member is (/livez and /readyz here would be the API's).
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          {{- with $w.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          # Caddy's autosaved config and its storage (locks); nothing else is written.
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: config
+          emptyDir: {}
+        - name: data
+          emptyDir: {}
+{{- end }}

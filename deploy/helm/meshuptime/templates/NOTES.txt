@@ -1,0 +1,81 @@
+{{- $f := include "meshuptime.fullname" . }}
+{{- $ns := .Release.Namespace }}
+{{- $n := int .Values.mesh.replicas }}
+meshuptime {{ .Chart.AppVersion }}: {{ $n }} full member{{ if ne $n 1 }}s{{ end }} ({{ $f }}-0{{ if gt $n 1 }} … {{ $f }}-{{ sub $n 1 }}{{ end }}) in namespace {{ $ns }}.
+{{- if eq .Values.mesh.bootstrap.mode "join" }}
+{{ $f }}-0 joins an existing mesh with the package in Secret {{ .Values.mesh.bootstrap.joinPackage.existingSecret }}{{ if gt $n 1 }}; the others auto-join through this release's own members{{ end }}.
+{{- if gt $n 1 }}
+They present this release's join token (Secret {{ .Values.mesh.joinToken.existingSecret }}) only to this release's
+members, so it need not match the other members' tokens; whoever holds either can add a full member.
+{{- end }}
+A package works once. If {{ $f }}-0 loses its volume, {{ if gt $n 1 }}it can rejoin through
+this release's other members{{ else }}put a fresh package in that Secret before restarting it;
+there is no second member in this release ("Joining an existing mesh" in the Kubernetes guide){{ end }}.
+{{- else }}
+{{ $f }}-0 founds the mesh from the authority bundle{{ if gt $n 1 }} unless another member answers; the others auto-join{{ end }}.
+{{- end }}
+{{- if eq .Values.mesh.exposure.mode "loadBalancer" }}
+
+Each member advertises its own LoadBalancer address ({{ range $i := until $n }}{{ if $i }}, {{ end }}{{ $f }}-{{ $i }} {{ index $.Values.mesh.exposure.loadBalancer.ips $i }}{{ end }}).
+Members in other clusters must reach UDP 8787 and TCP 8790/8791 on them, and only sources in
+mesh.exposure.loadBalancer.sourceRanges ({{ join ", " .Values.mesh.exposure.loadBalancer.sourceRanges }}) can. 8791 is where the
+join token admits a full member, so keep those ranges to the members' own. Check that each Service got its address:
+  kubectl -n {{ $ns }} get services{{ range $i := until $n }} {{ $f }}-{{ $i }}{{ end }}
+{{- end }}
+
+Watch the rollout (the readiness probe checks local storage, schema and warm-up):
+  kubectl -n {{ $ns }} rollout status statefulset/{{ $f }}
+
+The API (ready members only): http://{{ $f }}-api.{{ $ns }}.svc.{{ .Values.clusterDomain }}:8080
+  kubectl -n {{ $ns }} port-forward service/{{ $f }}-api 8080:8080
+{{- if .Values.web.enabled }}
+
+The admin console (it proxies the API, keeping each browser on one ready member):
+http://{{ $f }}-web.{{ $ns }}.svc.{{ .Values.clusterDomain }}:8080{{ if and .Values.gateway.enabled .Values.gateway.hostnames }}, and through the gateway at {{ range $i, $h := .Values.gateway.hostnames }}{{ if $i }}, {{ end }}https://{{ $h }}{{ end }}{{ end }}
+  kubectl -n {{ $ns }} port-forward service/{{ $f }}-web 8080:8080
+{{- end }}
+{{- $bt := .Values.mesh.bootstrapToken }}
+{{- if or $bt.existingSecret (eq .Values.mesh.bootstrap.mode "init") }}
+{{- if not .Values.mesh.passkeys.rpId }}
+
+Passkeys need mesh.passkeys.rpId and mesh.passkeys.origins (the console's origin): set them first.
+{{- end }}
+
+The first administrator: open /setup on the admin console, enter the bootstrap token and a username,
+and register a passkey; that revokes the token. The token:
+{{- if $bt.existingSecret }}
+  kubectl -n {{ $ns }} get secret {{ $bt.existingSecret }} --output go-template='{{ "{{" }} index .data {{ $bt.key | quote }} | base64decode {{ "}}" }}'
+{{- else }}
+  kubectl -n {{ $ns }} logs {{ $f }}-0 | grep -o '"bootstrap_token":"[^"]*"' | cut -d'"' -f4
+{{ $f }}-0 generates it when it founds the mesh and logs it once, in its "bootstrap token generated"
+line; the command reads that line's bootstrap_token field from the JSON log (the default format;
+mesh.config.log.format pretty changes it). Use kubectl logs --previous after a container restart.
+A log.filter above info hides the line. If the log is gone, use meshuptime users create-admin.
+{{- end }}
+For headless setup, use the token as a bearer to create users or cluster tokens. Then revoke it: its id is
+listed by GET /api/v1/tokens?kind=bootstrap, and
+  DELETE /api/v1/tokens/<id>
+A revoked token stays revoked on every member{{ if $bt.existingSecret }}, with the Secret still mounted{{ end }}.
+{{- end }}
+
+Scaling: change mesh.replicas and run helm upgrade. Never `kubectl scale`: a pod the chart has not
+rendered a config for fails at startup (scale back with `helm upgrade --reset-then-reuse-values --force-conflicts`,
+which also takes .spec.replicas back from kubectl). Scaling down keeps the removed members' volumes and their own
+Services ({{ $f }}-<i>), so a member that comes back has its identity and its address. Both outlive
+`helm uninstall` too; delete them by hand when a member is gone for good.
+
+{{- if gt $n 1 }}
+Revoking a member runs on another member; below that is {{ $f }}-0 (use {{ $f }}-1 when the member
+in trouble is {{ $f }}-0).
+
+A member that lost its volume (its PVC was deleted) rejoins as a new node, and its old identity
+stays in the mesh as a ghost. Revoke the old id:
+  kubectl -n {{ $ns }} exec {{ $f }}-0 -- meshuptime node revoke <old-node-id> --config /etc/meshuptime/{{ $f }}-0.toml
+
+`already-enrolled` means the requested id is already a member or was revoked. Check the id on a
+surviving member before replacing a volume. A join token cannot re-key the old member.
+{{- else }}
+This release has a single member. If it loses its volume, use a surviving member in another
+release to revoke its old identity. If no member survives, recover from backup; there is no
+second pod here to issue a revocation.
+{{- end }}

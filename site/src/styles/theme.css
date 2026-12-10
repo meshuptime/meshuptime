@@ -1,0 +1,76 @@
+/* meshuptime brand tokens, from the logo: near-black ground, green nodes, light grey edges. */
+:root {
+  --mu-green: #4fbf86;
+  --mu-green-deep: #1f8a57;
+  --mu-ground: #111614;
+  --mu-edge: #e8ebe9;
+  --mu-ink: #f2f5f3;
+}
+:root[data-theme='light'] {
+  --mu-edge: #26302b;
+  --mu-ink: #111614;
+  --mu-green: #1f8a57;
+}
+
+/* Starlight, dark (default). */
+:root {
+  --sl-color-accent-low: #10301f;
+  --sl-color-accent: #3fae77;
+  --sl-color-accent-high: #b9eed2;
+  --sl-color-white: #ffffff;
+  --sl-color-gray-1: #e9eeeb;
+  --sl-color-gray-2: #c3ccc7;
+  --sl-color-gray-3: #8d9993;
+  --sl-color-gray-4: #5b6660;
+  --sl-color-gray-5: #39433e;
+  --sl-color-gray-6: #222a26;
+  --sl-color-black: #111614;
+}
+/* Starlight, light. */
+:root[data-theme='light'] {
+  --sl-color-accent-low: #d2f1e1;
+  --sl-color-accent: #1d7f50;
+  --sl-color-accent-high: #0e3a24;
+  --sl-color-white: #111614;
+  --sl-color-gray-1: #1d2521;
+  --sl-color-gray-2: #303a35;
+  --sl-color-gray-3: #4d5852;
+  --sl-color-gray-4: #7f8a84;
+  --sl-color-gray-5: #bcc5c0;
+  --sl-color-gray-6: #e6ebe8;
+  --sl-color-gray-7: #f4f7f5;
+  --sl-color-black: #ffffff;
+}
+
+/* The docs header wordmark: keep it on one line on small screens. */
+.header .mu-wordmark--nav {
+  font-size: 1.2rem;
+}
+
+/* "Copy as Markdown" / "View Markdown" page actions under the title. */
+.mu-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  font-size: var(--sl-text-sm);
+}
+.mu-page-actions a,
+.mu-page-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--sl-color-gray-2);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.mu-page-actions a:hover,
+.mu-page-actions button:hover {
+  border-color: var(--sl-color-accent);
+  color: var(--sl-color-white);
+}

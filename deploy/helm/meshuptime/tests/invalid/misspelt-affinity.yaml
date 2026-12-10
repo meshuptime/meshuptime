@@ -1,0 +1,7 @@
+# expect: additional properties
+mesh:
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - topologyKey: kubernetes.io/hostname
+          labelSelector: {matchLabel: {tier: edge}}

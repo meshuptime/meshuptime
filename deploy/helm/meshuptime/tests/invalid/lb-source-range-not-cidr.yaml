@@ -1,0 +1,12 @@
+# expect: sourceRanges
+# Layered over tests/values/default.yaml: a source range is a CIDR, with its prefix length.
+mesh:
+  exposure:
+    mode: loadBalancer
+    loadBalancer:
+      ips:
+        - 192.0.2.10
+        - 192.0.2.11
+        - 192.0.2.12
+      sourceRanges:
+        - 198.51.100.7

@@ -1,0 +1,33 @@
+# A second cluster joining an existing mesh (a mesh that spans clusters): ordinal 0 joins with an
+# enrollment package minted on that mesh, the other ordinals auto-join through this release's own
+# members, and each member advertises its own LoadBalancer address (IPv6 here, so every listener
+# and Service is IPv6 too, with a loadBalancerClass), reachable only from the source ranges. The
+# network policy lets the other cluster's members reach the mesh ports.
+mesh:
+  replicas: 3
+  region: eu-west
+  ipFamily: IPv6
+  bootstrap:
+    mode: join
+    joinPackage:
+      existingSecret: meshuptime-join-package
+      key: join.package
+  authority:
+    existingSecret: meshuptime-authority
+  joinToken:
+    existingSecret: meshuptime-join-token
+  exposure:
+    mode: loadBalancer
+    loadBalancer:
+      ips:
+        - 2001:db8:10::10
+        - 2001:db8:10::11
+        - 2001:db8:10::12
+      sourceRanges:
+        - 2001:db8:20::/64
+        - fd00:10:42::/56
+      loadBalancerClass: io.cilium/bgp-control-plane
+networkPolicy:
+  enabled: true
+  spanningCIDRs:
+    - 2001:db8:20::/64

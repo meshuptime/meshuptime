@@ -1,0 +1,29 @@
+[package]
+name = "meshuptime-auth"
+description = "Authentication primitives: credential tokens, CSRF tokens, rate limiting, WebAuthn ceremonies"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+meshuptime-domain = { path = "../domain" }
+base64.workspace = true
+hmac.workspace = true
+rand.workspace = true
+secrecy.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+serde_json.workspace = true
+url.workspace = true
+ipnet.workspace = true
+webauthn-rs.workspace = true
+
+[dev-dependencies]
+meshuptime-testkit = { path = "../testkit" }
+
+[lints]
+workspace = true

@@ -1,0 +1,8 @@
+# For the end-to-end tests ONLY. It lets the node probe its own loopback API (127.0.0.0/8), which probes refuse by
+# default as SSRF protection. Never use it in production.
+#
+#   docker compose -f compose.yaml -f deploy/compose/e2e.override.yaml up -d
+services:
+  node:
+    environment:
+      MESHUPTIME__MONITORING__ALLOW_TARGETS: 127.0.0.0/8

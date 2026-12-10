@@ -1,0 +1,38 @@
+[package]
+name = "meshuptime-pqtls"
+description = "Post-quantum transport policy for Corrosion gossip: ML-DSA PKI, handshake probes, a policy gate and wire inspection"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+# Tests against real Corrosion processes (`cargo xtask corrosion build-patched` first).
+integration = []
+
+[dependencies]
+hex.workspace = true
+quinn.workspace = true
+rcgen.workspace = true
+rustls.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio.workspace = true
+toml.workspace = true
+tracing.workspace = true
+x509-parser.workspace = true
+
+[dev-dependencies]
+meshuptime-testkit = { path = "../testkit" }
+reqwest.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+
+[[test]]
+name = "corrosion_pq"
+required-features = ["integration"]
+
+[lints]
+workspace = true

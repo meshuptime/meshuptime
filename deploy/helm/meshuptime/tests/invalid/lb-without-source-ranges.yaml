@@ -1,0 +1,11 @@
+# expect: mesh.exposure.loadBalancer.sourceRanges is required
+# Layered over tests/values/default.yaml: the load-balanced addresses publish the enrollment
+# listener, where the join token admits a full member, so who may reach them must be stated.
+mesh:
+  exposure:
+    mode: loadBalancer
+    loadBalancer:
+      ips:
+        - 192.0.2.10
+        - 192.0.2.11
+        - 192.0.2.12

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ error.title }}{% endblock %}
+{% block header %}
+<header class="masthead">
+<span class="brand"><img class="mark" src="{{ urls.assets }}/mark.svg" alt="" width="32" height="32"><span class="brand-title">Status</span></span>
+</header>
+{% endblock %}
+{% block main %}
+<section class="error">
+<h1><span class="error-status">{{ error.status }}</span> {{ error.title }}</h1>
+<p>{{ error.message }}</p>
+</section>
+{% endblock %}

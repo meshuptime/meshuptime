@@ -1,0 +1,60 @@
+# The admin console behind a Gateway API route (every path goes to it): three Caddy replicas
+# pinned by digest, each client kept on one member by the mu_lb cookie, whose key the replicas
+# share through a Secret. The route's host names are the console's origins, so passkeys list
+# them (one on a non-default port). The Cilium network policy lets the gateway reach the console
+# and the console reach only the members' API and cluster DNS.
+mesh:
+  replicas: 3
+  authority:
+    existingSecret: meshuptime-authority
+  joinToken:
+    existingSecret: meshuptime-join-token
+  bootstrapToken:
+    existingSecret: meshuptime-bootstrap-token
+  passkeys:
+    rpId: example.com
+    origins:
+      - https://monitor.example.com
+      - https://status.example.com:8443
+  trustedProxies:
+    - 10.42.0.0/16
+web:
+  enabled: true
+  trustedProxies: [192.0.2.0/26]
+  image:
+    digest: sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210
+    pullPolicy: Always
+  replicas: 3
+  cookieSecret:
+    existingSecret: meshuptime-web-cookie
+    key: lb-secret
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+gateway:
+  enabled: true
+  kind: httpRoute
+  hostnames:
+    - monitor.example.com
+    - status.example.com
+  httpRoute:
+    parentRefs:
+      - name: public
+        namespace: gateway-system
+        sectionName: https
+networkPolicy:
+  enabled: true
+  flavor: cilium
+  dns:
+    namespace: platform-dns
+    podLabels: {k8s-app: platform-resolver}
+  ingressFrom:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: gateway-system
+    podSelector:
+      matchLabels:
+        app.kubernetes.io/name: envoy

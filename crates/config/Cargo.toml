@@ -1,0 +1,24 @@
+[package]
+name = "meshuptime-config"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+uuid.workspace = true
+meshuptime-domain = { path = "../domain" }
+config.workspace = true
+serde.workspace = true
+url.workspace = true
+ipnet.workspace = true
+secrecy.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

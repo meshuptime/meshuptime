@@ -1,0 +1,4 @@
+# expect: startupBudgetSeconds
+# Layered over tests/values/default.yaml: auto-join gets the budget minus a minute, so at least 120.
+mesh:
+  startupBudgetSeconds: 60

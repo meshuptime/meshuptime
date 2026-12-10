@@ -1,0 +1,3 @@
+# expect: /mesh/pdb/maxUnavailable
+mesh:
+  pdb: {maxUnavailable: "0%"}
