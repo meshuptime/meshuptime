@@ -107,9 +107,25 @@ jobs:
           path: target/release-assets/
           if-no-files-found: error
 
-  anonymous:
+  public_packages:
+    name: Check public GHCR tags
     needs: packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/assets
+      - run: python3 ci/public_packages.py "$RUNNER_TEMP/assets/release-proof.json"
+
+  anonymous:
+    needs: public_packages
     strategy:
+      fail-fast: false
       matrix:
         arch: [amd64, arm64]
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
