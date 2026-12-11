@@ -11,6 +11,7 @@ All notable changes to this project are recorded here. The format follows
   Releases check all five version tags against the published digests without a registry login before native pulls.
   [GitHub Releases](https://github.com/meshuptime/meshuptime/releases) lists the published versions.
 - Updated the SMTP and passkey dependency lockfile to the patched `lettre` and `p521` releases.
+- The web image builds Caddy with `klauspost/compress` v1.20.2, fixing CVE-2026-116591.
 
 - The admin console keeps monitor health and incident impact visible on phones. Incident details prioritize
   acknowledgement, then updates, and link back to the filters that opened them. Overview leads with reported health

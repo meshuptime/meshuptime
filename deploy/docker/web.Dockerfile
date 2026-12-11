@@ -12,13 +12,14 @@ RUN pnpm install --frozen-lockfile
 COPY apps/web/ ./
 RUN pnpm build
 
-# The official 2.11.9 image still ships x/net v0.60.0. Build the same stock
-# command and modules against the corrected dependency until the next upstream release.
+# Build stock Caddy with the patched x/net and zstd dependencies until
+# an upstream release includes both.
 FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS proxy
 ARG TARGETARCH
 WORKDIR /src
 RUN go mod init meshuptime.local/web-proxy && \
-    go get github.com/caddyserver/caddy/v2/cmd/caddy@v2.11.9 golang.org/x/net@v0.63.0 && \
+    go get github.com/caddyserver/caddy/v2/cmd/caddy@v2.11.9 \
+      golang.org/x/net@v0.63.0 github.com/klauspost/compress@v1.20.2 && \
     CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/caddy github.com/caddyserver/caddy/v2/cmd/caddy
 
 FROM caddy:2.11@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b AS runtime
