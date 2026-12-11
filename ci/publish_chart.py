@@ -59,17 +59,14 @@ def publish(archive, existing, target, helm):
         subprocess.run([helm, "push", str(archive), "oci://" + target], check=True)
 
 
-def manifest_request(repository, ref, media_type):
+def manifest_request(repository, ref, media_type, *, anonymous=False):
     query = urllib.parse.urlencode(
         {"service": "ghcr.io", "scope": f"repository:{repository}:pull"}
     )
-    credentials = os.environ["GITHUB_ACTOR"] + ":" + os.environ["GH_TOKEN"]
-    auth = urllib.request.Request(
-        "https://ghcr.io/token?" + query,
-        headers={
-            "Authorization": "Basic " + base64.b64encode(credentials.encode()).decode()
-        },
-    )
+    auth = urllib.request.Request("https://ghcr.io/token?" + query)
+    if not anonymous:
+        credentials = os.environ["GITHUB_ACTOR"] + ":" + os.environ["GH_TOKEN"]
+        auth.add_header("Authorization", "Basic " + base64.b64encode(credentials.encode()).decode())
     with urllib.request.urlopen(auth, timeout=30) as response:
         token = json.load(response)["token"]
     return urllib.request.Request(

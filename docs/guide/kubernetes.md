@@ -382,7 +382,7 @@ founder policy automatically.
 
 ## Upgrade
 
-The release tag pipeline's `chart` job provides `release-proof.json` beside the verified `.tgz`.
+The Release workflow's `packages` job provides `release-proof.json` beside the verified `.tgz`.
 It records the tag and commit, all four image indexes and their Linux platform digests, and the
 chart manifest and layer digests. For a vendored install, compare the package's SHA-256 to the
 **layer** digest. The manifest digest identifies the OCI manifest, not the archive.

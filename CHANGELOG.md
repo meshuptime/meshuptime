@@ -8,6 +8,7 @@ All notable changes to this project are recorded here. The format follows
 ### Changed
 
 - Release tags publish Linux amd64 and arm64 images to GHCR and a matching digest-pinned Helm chart.
+  Releases check all five version tags against the published digests without a registry login before native pulls.
   [GitHub Releases](https://github.com/meshuptime/meshuptime/releases) lists the published versions.
 - Updated the SMTP and passkey dependency lockfile to the patched `lettre` and `p521` releases.
 

@@ -230,6 +230,14 @@ does nothing; different bytes require a new version. Registry or authentication 
 Use release SemVer without `+build` metadata: the same tag must also be a valid image tag.
 Consumers pin the version and the digest.
 
+The release workflow checks that all five version tags resolve anonymously to the manifests in
+`release-proof.json` before it starts the native pull tests. GHCR gives a new container package
+private visibility even when the source repository is public. For a denied pull, open the affected
+package in [MeshUptime Packages](https://github.com/orgs/meshuptime/packages) and choose
+**Package settings → Change visibility → Public**. Then choose **Re-run failed jobs** on the original
+Release run (`gh run rerun <run-id> --repo meshuptime/meshuptime --failed`). This reuses the tag,
+digests and chart archive; both native smoke jobs must succeed before the GitHub Release is created.
+
 Where tests live:
 - `tests/integration` and `tests/security`: each crate's own `tests/` directory (e.g. `crates/corrosion-client/tests/`,
   `crates/api/tests/security.rs`).
