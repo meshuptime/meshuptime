@@ -6,10 +6,11 @@
  */
 import { site } from './site';
 
+const headline = 'Self-hosted uptime monitoring and status pages';
+
 export const home = {
-  title: 'meshuptime: uptime checks and status pages at the edge',
-  description:
-    'Run uptime checks across regions and serve your status page from any healthy full node. Each one answers visitors with HTML or JSON from its own replica.',
+  title: `meshuptime: ${headline}`,
+  description: 'Monitor services across regions and publish a status page from your own servers.',
 
   cta: { label: 'Read the quick start', href: '/docs/guide/quick-start/' },
 
@@ -22,44 +23,36 @@ export const home = {
   ],
 
   hero: {
-    h1: 'Uptime pages from any full node',
-    lead: 'Checks in 3 regions can still leave the status page on one host. Each meshuptime full node can also serve that page from its own replica.',
-    collageLabel:
-      'Three full nodes in London, Frankfurt and Virginia. When Frankfurt goes offline, the proxy routes visitors to London. Its local replica serves both the HTML page and summary.json.',
+    h1: headline,
+    lead: 'Check your services from multiple regions. If one region goes offline, another can still serve your status page.',
+    collageLabel: 'Frankfurt is offline. Your proxy routes visitors to London. Virginia is ready to serve the page.',
   },
 
   mesh: {
-    h2: 'Why we built meshuptime',
-    text: 'When one host runs your checks and serves the only status page, losing it stops both. We built meshuptime so teams could run their own monitors and still tell visitors what happened.',
-    example: 'Put a full node at each regional edge. If Frankfurt goes offline, your proxy can send visitors to London. London serves the HTML page and JSON summary from a local snapshot without calling Frankfurt.',
-    link: { label: 'See how nodes serve pages', href: '/docs/architecture/status-pages/' },
-    frameLabel:
-      'An operator checks the origins: Frankfurt does not answer, but London is ready. A visitor reads the shop status page and its JSON summary through the same public hostname.',
-  },
-
-  statement: {
-    h2: 'How meshuptime copies an update',
-    text: 'There is no leader or central database. Every full node keeps page definitions, check verdicts and incidents in SQLite. Corrosion shares changes; raw probe timings stay local. During a network split, visitors can see different updates until the replicas sync.',
+    h2: 'No central database',
+    text: 'Each node stores incident updates in SQLite. During a network split, pages can differ until the nodes sync.',
+    link: { label: 'Read the status page guide', href: '/docs/architecture/status-pages/' },
+    frameLabel: 'Frankfurt times out. London serves the status page and JSON summary from its local copy.',
   },
 
   features: {
-    h2: 'Inside a meshuptime node',
+    h2: 'How meshuptime works',
     cards: [
       {
-        title: 'Status pages on your domain',
-        text: 'You manage DNS and TLS. Check /_readyz on each public listener before routing visitors to it.',
+        title: 'Use your own domain',
+        text: 'Manage DNS and TLS. Route traffic to healthy nodes.',
       },
       {
-        title: 'How nodes confirm a failure',
-        text: 'Nodes take turns checking a site, and the next node checks a failure again. Or every node checks, and a majority decides.',
+        title: 'Confirm outages',
+        text: 'If a check fails, another node can repeat it.',
       },
       {
-        title: 'Post-quantum TLS between nodes',
-        text: 'Nodes agree keys with X25519MLKEM768 and sign with ML-DSA-65. A node that fails the check never starts.',
+        title: 'Secure node traffic',
+        text: 'Nodes use post-quantum TLS to verify each other.',
       },
       {
-        title: 'Passkeys and scoped API tokens',
-        text: 'The admin console and the API use passkeys; scripts use scoped API tokens; every change goes to the audit log.',
+        title: 'Limit API access',
+        text: 'Sign in with a passkey. Limit what each script can do.',
       },
     ],
   },
@@ -69,50 +62,39 @@ export const home = {
   },
 
   agents: {
-    h2: 'Docs that agents can read',
-    text: 'Fetch just the docs your agent needs.',
-    facts: ['One guide: append .md to its docs URL.', 'All docs: fetch /llms-full.txt.', 'OpenAPI 3.1: fetch /openapi.json.'],
+    h2: 'Docs for AI agents',
+    facts: ['One page: replace the final / with .md', 'All docs: /llms-full.txt', 'OpenAPI 3.1: /openapi.json'],
     link: { label: 'Read llms.txt', href: '/llms.txt' },
-    frameLabel: 'A terminal fetching this site’s llms.txt: the project name, its one-paragraph summary and the list of documentation sets.',
+    frameLabel: 'A terminal listing the section headings from the Markdown version of this page.',
   },
 
   faq: {
-    h2: 'Questions',
-    text: 'About the project as it stands today.',
-    built: ['Public status pages', 'Mesh and liveness', 'Post-quantum transport', 'Checks and health', 'Incidents and announcements', 'Alerts and live admin events', 'Passkeys and scoped tokens', 'API and TypeScript SDK', 'Helm chart for Kubernetes'],
-    link: { label: 'Read the project status', href: '/docs/project-status/' },
+    h2: 'Common questions',
+    link: { label: 'See project status', href: '/docs/project-status/' },
     items: [
       {
-        q: 'Can I monitor my sites with meshuptime today?',
-        a: 'Yes. Add HTTP, TCP, TLS, DNS or heartbeat checks, then publish the ones visitors should see. They can follow live changes or subscribe by feed. Probe targets and node names stay private.',
+        q: 'What can I monitor?',
+        a: 'Check HTTP endpoints, TCP ports, TLS certificates and DNS records. Use heartbeats for scheduled jobs.',
       },
       {
-        q: 'Does meshuptime need Postgres, Redis or Kubernetes?',
-        a: 'No. A node is one meshuptime process and one Corrosion agent with its own SQLite file. A single node runs the same code as a mesh.',
+        q: 'How do I run meshuptime?',
+        a: 'Start one node and the admin console with Docker Compose.',
       },
       {
-        q: 'What does a meshuptime node do when the network splits?',
-        a: 'Each side keeps serving the API and accepting writes. When the link returns the replicas sync, and every node computes the same monitor configuration from the same revisions.',
-      },
-      {
-        q: 'Is there a meshuptime release I can install?',
+        q: 'Where can I download it?',
         link: { label: 'GitHub Releases', href: site.releasesUrl },
-        a: 'lists tagged images and the matching Helm chart. To build a node from source, run docker compose up --build.',
-      },
-      {
-        q: 'Can AI agents read the meshuptime docs?',
-        a: 'Yes. /llms.txt lists everything, every page has a Markdown version at its address plus .md, and the API is described at /openapi.json.',
+        a: 'lists versioned container images and Helm charts.',
       },
     ],
   },
 
   close: {
     h2: 'Try a three-node mesh',
-    line: 'Run it on your laptop from a checkout with Rust and Docker.',
+    line: 'Run it locally with Rust and Docker.',
   },
 
   footer: {
-    lede: 'Decentralized uptime monitoring and status page backend, written in Rust.',
+    lede: 'Open-source uptime monitoring in Rust.',
     columns: [
       {
         title: 'Project',
@@ -122,7 +104,6 @@ export const home = {
         title: 'Docs',
         links: [
           { label: 'Introduction', href: '/docs/guide/introduction/' },
-          { label: 'Quick start', href: '/docs/guide/quick-start/' },
           { label: 'Concepts', href: '/docs/guide/concepts/' },
           { label: 'API reference', href: '/docs/api/' },
         ],
