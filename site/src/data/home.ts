@@ -4,6 +4,8 @@
  *
  * Voice: technical and dry. Exact, not cold. The product is the subject of feature lines; "you" is the operator.
  */
+import { site } from './site';
+
 export const home = {
   title: 'meshuptime: uptime checks and status pages at the edge',
   description:
@@ -16,6 +18,7 @@ export const home = {
     { label: 'API', href: '/docs/api/' },
     { label: 'Compare', href: '#compare' },
     { label: 'Status', href: '/docs/project-status/' },
+    { label: 'GitHub', href: site.repoUrl },
   ],
 
   hero: {
@@ -93,7 +96,8 @@ export const home = {
       },
       {
         q: 'Is there a meshuptime release I can install?',
-        a: 'GitHub Releases lists tagged images and the matching Helm chart. To try a node from a checkout, run docker compose up --build.',
+        link: { label: 'GitHub Releases', href: site.releasesUrl },
+        a: 'lists tagged images and the matching Helm chart. To build a node from source, run docker compose up --build.',
       },
       {
         q: 'Can AI agents read the meshuptime docs?',
@@ -110,6 +114,10 @@ export const home = {
   footer: {
     lede: 'Decentralized uptime monitoring and status page backend, written in Rust.',
     columns: [
+      {
+        title: 'Project',
+        links: site.projectLinks,
+      },
       {
         title: 'Docs',
         links: [

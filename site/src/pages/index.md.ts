@@ -7,6 +7,7 @@ import { featureMatrix } from '../lib/comparison-md';
 
 export const GET: APIRoute = ({ site }) => {
   const abs = (href: string) => (href.startsWith('/') ? new URL(href, site).href : href.startsWith('#') ? href : href);
+  const link = (item: { label: string; href: string }) => `[${item.label}](${abs(item.href)})`;
   const md = [
     `# ${home.hero.h1}`,
     '',
@@ -16,7 +17,9 @@ export const GET: APIRoute = ({ site }) => {
     '',
     `**Status:** ${siteCopy.status}`,
     '',
-    `[${home.cta.label}](${abs(home.cta.href)}) · [Documentation](${abs('/docs/')}) · [API reference](${abs('/docs/api/')}) · [llms.txt](${abs('/llms.txt')})`,
+    `${link(home.cta)} · [Documentation](${abs('/docs/')}) · [API reference](${abs('/docs/api/')}) · [llms.txt](${abs('/llms.txt')})`,
+    '',
+    siteCopy.projectLinks.map(link).join(' · '),
     '',
     `## ${home.mesh.h2}`,
     '',
@@ -50,7 +53,7 @@ export const GET: APIRoute = ({ site }) => {
     '',
     `## ${home.faq.h2}`,
     '',
-    ...home.faq.items.flatMap((i) => [`### ${i.q}`, '', i.a, '']),
+    ...home.faq.items.flatMap((i) => [`### ${i.q}`, '', i.link ? `${link(i.link)} ${i.a}` : i.a, '']),
     `## ${home.close.h2}`,
     '',
     `${home.close.line} [${home.cta.label}](${abs(home.cta.href)}).`,

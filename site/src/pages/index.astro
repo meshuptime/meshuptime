@@ -40,7 +40,8 @@ const publicView = JSON.stringify({
   overall: 'partial_outage',
   incidents: ['Checkout unavailable'],
 }, null, 2).split('\n');
-/** The first lines of this site's llms.txt (see astro.config.ts), each cut at 28 characters by the command. */
+/** The first lines of this site's llms.txt, shortened to fit the narrow terminal (see astro.config.ts). */
+const llmsPreviewColumns = 26;
 const llmsPreview = [
   '# meshuptime',
   '',
@@ -51,7 +52,7 @@ const llmsPreview = [
   '- Every page has a Markdown version: append',
   '- The HTTP API is described by an OpenAPI 3.1',
   '- `/llms-full.txt` holds all the docs in one file',
-].map((l) => l.slice(0, 28));
+].map((l) => l.slice(0, llmsPreviewColumns));
 const TICK_BOX = '<span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="m4.5 8.2 2.3 2.3 4.7-5"/></svg></span>';
 ---
 
@@ -180,6 +181,13 @@ const TICK_BOX = '<span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="
       #agents .frame--split { --ratio: 100%; }
       #agents .stage { --fx-bg: var(--p-surface); --fx-ink: var(--p-ink); --fx-muted: #b1bab5; --fx-accent: var(--p-accent); }
       @media (min-width: 640px) and (max-width: 1023px) { #agents .frame--split { --ratio: 80%; } }
+      @media (max-width: 639px) {
+        #agents .frame--split { --ratio: 0px; }
+        #agents .stage { position: relative; inset: auto; width: 100%; padding: var(--s-4); mask: none; }
+        #agents .stage > .fit { position: relative; inset: auto; }
+        #agents .ui-term__cwd { display: none; }
+        #agents .ui-term__ln { padding-inline: 10px; }
+      }
       /* the questions and their status list stack into two phone screens */
       @media (max-width: 639px) { #questions { --hm: 2; } }
       /* Features: one panel height for the group. */
@@ -190,6 +198,12 @@ const TICK_BOX = '<span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="
       .ui-check.is-done .ui-check__label::after { display: none; }
       /* the footer slab is on the lit ground: the logo takes its dark colours there */
       .footer--statement { --mu-ink: #111614; --mu-edge: #26302b; --mu-green: #14623d; }
+      #contact > .wrap, #contact .closing__links { grid-template-columns: minmax(0, 1fr); }
+      .closing__grid { display: grid; grid-template-columns: minmax(0, 1.15fr) repeat(4, minmax(0, 1fr)); gap: var(--s-7) var(--gutter); }
+      .closing__grid > * { min-width: 0; }
+      .closing__grid > .footer__col { grid-column: auto; }
+      .closing__grid .footer__col a { overflow-wrap: anywhere; }
+      #questions .faq__item p a { text-decoration: underline; text-underline-offset: .2em; }
       @media (min-width: 1024px) and (max-width: 1279px) {
         #features .panel { --p-h: 200px; }
         #agents .frame--split { min-height: calc(100svh - var(--padt) - var(--padb)); }
@@ -202,9 +216,13 @@ const TICK_BOX = '<span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="
         #questions .faq { grid-column: span 7; }
         #questions .faq__item { padding-block: var(--s-4); }
       }
-      @media (max-width: 1023px) { .closing__links .grid > .footer__col { grid-column: span 4; } }
+      @media (max-width: 1023px) {
+        .closing__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .closing__brand { grid-column: 1 / -1; }
+      }
       @media (max-width: 639px) {
-        .closing__links .grid > .stack-5 { gap: var(--s-2); }
+        .closing__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--s-5); }
+        .closing__brand { gap: var(--s-2); }
       }
       @media (max-width: 639px) {
         #features .panel { --p-h: 148px; }
@@ -478,7 +496,7 @@ const TICK_BOX = '<span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="
                     <div class="ui-term__screen" data-term-screen>
                       <div class="ui-term__track" data-term-track>
                         <div class="ui-term__ln ui-term__cmd"><span class="ui-term__cwd">~/<span class="ui-term__up"></span>docs</span><span class="ui-term__sig">$</span><span class="ui-term__typed" data-term-cmd>{'curl -s $SITE/llms.txt \\'}</span></div>
-                        <div class="ui-term__ln ui-term__log" data-term-out><span class="ui-term__path">{'>   | cut -c1-28'}</span></div>
+                        <div class="ui-term__ln ui-term__log" data-term-out><span class="ui-term__path">{`>   | cut -c1-${llmsPreviewColumns}`}</span></div>
                         {llmsPreview.map((line) => (
                           line === ''
                             ? <div class="ui-term__ln ui-term__gap" data-term-out aria-hidden="true"></div>
@@ -521,7 +539,7 @@ const TICK_BOX = '<span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="
               {home.faq.items.map((item) => (
                 <div class="faq__item">
                   <h3>{item.q}</h3>
-                  <p>{item.a}</p>
+                  <p>{item.link && <><a href={item.link.href}>{item.link.label}</a>{' '}</>}{item.a}</p>
                 </div>
               ))}
             </div>
@@ -540,13 +558,13 @@ const TICK_BOX = '<span class="ui-check__box"><svg viewBox="0 0 16 16"><path d="
           <a class="btn btn--primary btn--xl btn--wide" href={home.cta.href}>{home.cta.label}<Fragment set:html={arrow} /></a>
         </div>
         <div class="closing__links">
-          <div class="grid">
-            <div class="span-3 stack-5">
+          <div class="closing__grid">
+            <div class="closing__brand stack-5">
               <Wordmark href="#top" class="nav__logo" />
               <p class="footer__lede">{home.footer.lede}</p>
             </div>
-            {home.footer.columns.map((col, i) => (
-              <div class:list={['span-3 footer__col', { 'start-4': i === 0 }]}>
+            {home.footer.columns.map((col) => (
+              <div class="footer__col">
                 <h3>{col.title}</h3>
                 <ul>{col.links.map((l) => <li><a href={l.href}>{l.label}</a></li>)}</ul>
               </div>
