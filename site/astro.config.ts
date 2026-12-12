@@ -26,6 +26,7 @@ export default defineConfig({
       title: 'meshuptime',
       description: siteCopy.description,
       favicon: '/favicon.svg',
+      social: [{ icon: 'github', label: 'GitHub', href: siteCopy.repoUrl }],
       customCss: ['./src/styles/fonts.css', './src/styles/theme.css'],
       // The docs are read from the repository's docs/ folder; run Starlight's Markdown features on it too.
       // Starlight's Markdown features (asides, heading anchors) for everything read from the repository: docs/ and
@@ -80,6 +81,8 @@ export default defineConfig({
             { label: 'Compare monitoring and status pages', url: `${SITE_URL}/compare.md`, description: 'Check locations, page hosts, dependencies and primary sources by use case' },
             { label: 'OpenAPI 3.1 specification', url: `${SITE_URL}/openapi.json`, description: 'The full HTTP API as served by every node' },
             { label: 'Project status', url: `${SITE_URL}/docs/project-status.md`, description: 'Supported features, release artifacts and verification' },
+            { label: 'Source on GitHub', url: siteCopy.repoUrl, description: 'Source code, issues and contributions' },
+            { label: 'GitHub Releases', url: siteCopy.releasesUrl, description: 'Tagged releases and Helm charts' },
           ],
           customSets: [
             { label: 'Guide', paths: ['docs', 'docs/guide/**'], description: 'introduction, quick start and core concepts' },

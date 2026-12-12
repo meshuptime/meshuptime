@@ -9,8 +9,19 @@ export const site = {
   status:
     'Build from source or use a tagged build from GitHub Releases. Enable the public listener on each full node you want to serve pages. Visitors can read incident updates, maintenance and announcements, or subscribe by RSS or Atom. Operators configure checks and pages through the API or admin console.',
   license: 'Apache-2.0 OR MIT',
-  /** Source repository for the published site. */
+  /** Public project links for the site, docs and Markdown edition. */
   repoUrl: REPO_URL,
+  releasesUrl: `${REPO_URL}/releases`,
+  issuesUrl: `${REPO_URL}/issues`,
+  packagesUrl: `${REPO_URL}/packages`,
+  get projectLinks() {
+    return [
+      { label: 'Source on GitHub', href: this.repoUrl },
+      { label: 'Releases', href: this.releasesUrl },
+      { label: 'Packages', href: this.packagesUrl },
+      { label: 'Issues', href: this.issuesUrl },
+    ];
+  },
 
   /** The blockquote at the top of /llms.txt. */
   get llmsDescription() {
