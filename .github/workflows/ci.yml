@@ -108,6 +108,35 @@ jobs:
           sh ci/install-terraform-cli.sh tofu "$RUNNER_TEMP/bin"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: make -C sdk/terraform ci
+      - name: Install the packaged provider with OpenTofu
+        run: |
+          tmp=$(mktemp -d)
+          sh sdk/terraform/package-release.sh v0.0.1 "$tmp/release"
+          (cd "$tmp/release" && shasum -a 256 -c terraform-provider-meshuptime_0.0.1_SHA256SUMS)
+          mirror="$tmp/mirror/registry.opentofu.org/meshuptime/meshuptime"
+          mkdir -p "$mirror" "$tmp/consumer"
+          cp "$tmp/release/"*.zip "$mirror/"
+          cat > "$tmp/tofurc" <<EOF
+          provider_installation {
+            filesystem_mirror {
+              path = "$tmp/mirror"
+            }
+          }
+          EOF
+          cat > "$tmp/consumer/main.tf" <<'EOF'
+          terraform {
+            required_providers {
+              meshuptime = {
+                source  = "meshuptime/meshuptime"
+                version = "0.0.1"
+              }
+            }
+          }
+          EOF
+          export TF_CLI_CONFIG_FILE="$tmp/tofurc"
+          tofu -chdir="$tmp/consumer" init -backend=false -input=false
+          tofu -chdir="$tmp/consumer" providers schema -json |
+            jq -e '.provider_schemas["registry.opentofu.org/meshuptime/meshuptime"].resource_schemas | has("meshuptime_monitor")'
       - run: |
           cargo build --release --locked -p meshuptime-server
           cargo xtask corrosion fetch
