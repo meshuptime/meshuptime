@@ -157,8 +157,26 @@ against a different contract locally.
 
 ## Distribution
 
-The provider ships as source in `sdk/terraform`. Build it with `make install` and use the local
-override above; the server's release tag does not publish a Terraform Registry binary.
+Provider versions are independent of server versions. Until the provider is indexed in a registry,
+use the local override above for development. Server release tags don't publish provider binaries.
+
+From the reviewed source checkout, build the provider release assets with the Go version in
+`sdk/terraform/go.mod`, `zip`, and `shasum`. The output directory must not exist:
+
+```sh
+sh sdk/terraform/package-release.sh v0.1.0 /path/to/provider-v0.1.0
+cd /path/to/provider-v0.1.0
+shasum -a 256 -c terraform-provider-meshuptime_0.1.0_SHA256SUMS
+gpg --local-user "$PROVIDER_SIGNING_KEY" --detach-sign terraform-provider-meshuptime_0.1.0_SHA256SUMS
+gpg --verify terraform-provider-meshuptime_0.1.0_SHA256SUMS.sig terraform-provider-meshuptime_0.1.0_SHA256SUMS
+```
+
+Publish the zip files, protocol manifest, checksum list, and binary signature on a matching tag
+in `meshuptime/terraform-provider-meshuptime`, the public repository name the registries expect.
+Record the exact MeshUptime source commit in the release notes. Do not replace a published asset:
+release a new provider version instead. Submit the public signing key and repository using the
+[OpenTofu Registry forms](https://github.com/opentofu/registry#adding-providers-modules-or-gpg-keys-to-the-opentofu-registry).
+Once indexed, verify `tofu init` in a fresh checkout with no install overrides before announcing it.
 
 ## License
 

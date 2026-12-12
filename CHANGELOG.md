@@ -23,6 +23,9 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- The OpenTofu provider has a versioned release packager for Linux, macOS, and Windows.
+  CI installs a packaged provider in a clean OpenTofu workspace and loads its schema.
+
 - Public status pages now serve RSS and Atom feeds, page-scoped incident details and live
   updates. A domain-check endpoint lets a proxy admit certificates only for published domains
   and configured hosts. Compose exposes the public listener on loopback port 8081 by default.
