@@ -85,7 +85,7 @@ function UserMenu() {
           <ChevronDownIcon aria-hidden className="hidden size-3 text-muted-foreground md:block" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-48">
+      <DropdownMenuContent align="end" className="min-w-48 max-w-[min(20rem,calc(100vw-2rem))] wrap-anywhere">
         <DropdownMenuLabel className="font-normal">
           <div className="text-sm font-medium">{name}</div>
           {role && <div className="text-muted-foreground text-xs">{role}</div>}
@@ -183,14 +183,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         </a>
         <ConsoleNavigation pathname={pathname} />
         <SidebarInset className="min-w-0">
-          <header aria-label="Console toolbar" className="flex h-14 min-w-0 shrink-0 items-center gap-2 border-b px-3 sm:px-5">
+          <header aria-label="Console toolbar" className="flex h-14 min-w-0 shrink-0 items-center gap-1 border-b px-1 min-[22rem]:gap-2 min-[22rem]:px-3 sm:px-5">
             <SidebarTrigger className="size-8 text-muted-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:bg-muted max-md:size-11" />
             {entry && (
-              <span className="min-w-0 truncate text-sm font-medium text-muted-foreground">
+              <span className="min-w-0 truncate text-xs font-medium text-muted-foreground min-[22rem]:text-sm">
                 {entry.group}
               </span>
             )}
-            <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
               <LiveIndicator />
               {nodeId && (
                 <span className="hidden whitespace-nowrap text-muted-foreground font-mono text-xs lg:inline" title={nodeId}>

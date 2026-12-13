@@ -124,6 +124,38 @@ describe('mesh', () => {
     expect(body).toEqual({ reason: 'decommissioned' })
   })
 
+  it('distinguishes members with the same name and confirms the exact ID being revoked', async () => {
+    mockSession(WRITE)
+    const ids = ['12345678-0000-4000-a000-aaaaaaaaaaaa', '12345678-0000-4000-a000-bbbbbbbbbbbb']
+    server.use(getMesh(mesh({
+      peers: ids.map((id, i) => peer(id, 'edge', i ? 'down' : 'alive')),
+      membership: { ...mesh().membership, authorized_members: ids.map((node_id) => ({ node_id, name: 'edge', role: 'worker' })) },
+    })))
+    await renderApp('/mesh')
+    const region = await screen.findByRole('region', { name: 'Authorized members' })
+    await userEvent.setup().click(within(region).getByRole('button', { name: /Revoke edge.*bbbbbbbb/ }))
+    expect(screen.getByRole('dialog')).toHaveTextContent(ids[1])
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(ids[0])
+  })
+
+  it('uses the complete IDs if duplicate names also share an ID suffix', async () => {
+    mockSession(READ)
+    const ids = ['12345678-0000-4000-a000-0000abcdabcd', '12345678-0000-4000-b000-0000abcdabcd']
+    server.use(getMesh(mesh({ peers: ids.map((id) => peer(id, 'edge')) })))
+    await renderApp('/mesh')
+    const peers = await screen.findByRole('region', { name: 'Peers' })
+    for (const id of ids) expect(within(peers).getByText(`edge · ${id}`)).toBeInTheDocument()
+  })
+
+  it('preserves a peer rename without mistaking its membership record for a second node', async () => {
+    mockSession(WRITE)
+    server.use(getMesh(mesh({ peers: [peer('b', 'renamed')] })))
+    await renderApp('/mesh')
+    const peers = await screen.findByRole('region', { name: 'Peers' })
+    expect(within(peers).getByText('renamed')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Revoke bravo' })).toBeEnabled()
+  })
+
   it('409 self-revocation shows "A node can\'t revoke itself"', async () => {
     mockSession(WRITE)
     // A race: the page thinks another node is local, so Revoke on alpha is enabled and the server refuses.

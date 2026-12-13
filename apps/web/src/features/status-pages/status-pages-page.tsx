@@ -6,7 +6,7 @@ import { can, sessionQuery } from '@/auth/session'
 import { CursorTable, type CursorColumn } from '@/components/cursor-table'
 import { LocalTime } from '@/components/local-time'
 import { ProblemNotice } from '@/components/problem-notice'
-import { Stat } from '@/components/stat'
+import { Stat, StatGrid } from '@/components/stat'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -46,16 +46,20 @@ function SummaryStrip() {
   if (isError) return <ProblemNotice error={error} />
   if (!s) return <Skeleton className="h-14 w-full" />
   return (
-    <div className="grid grid-cols-3 gap-4 sm:grid-cols-6">
-      <Stat label="Total" value={s.total} id="sp-total" />
-      <Stat label="Published" value={s.published} id="sp-published" />
-      <Stat label="Drafts" value={s.drafts} id="sp-drafts" />
-      <Stat label="Conflicted" value={s.conflicted} id="sp-conflicted" />
-      <Stat label="With problems" value={s.with_problems} id="sp-problems" />
-      <Stat label="Limit" value={s.max} id="sp-max" />
-      {OVERALLS.map((o) => (
-        <Stat key={o} label={`Overall: ${o.replaceAll('_', ' ')}`} value={s.by_overall[o]} id={`sp-overall-${o}`} />
-      ))}
+    <div className="space-y-4">
+      <StatGrid compact>
+        <Stat label="Total" value={s.total} id="sp-total" />
+        <Stat label="Published" value={s.published} id="sp-published" />
+        <Stat label="Drafts" value={s.drafts} id="sp-drafts" />
+        <Stat label="Conflicted" value={s.conflicted} id="sp-conflicted" />
+        <Stat label="With problems" value={s.with_problems} id="sp-problems" />
+        <Stat label="Limit" value={s.max} id="sp-max" />
+      </StatGrid>
+      <StatGrid>
+        {OVERALLS.map((o) => (
+          <Stat key={o} label={`Overall: ${o.replaceAll('_', ' ')}`} value={s.by_overall[o]} id={`sp-overall-${o}`} />
+        ))}
+      </StatGrid>
     </div>
   )
 }
@@ -191,15 +195,15 @@ function StatusPagesList() {
           </NativeSelect>
         </div>
         <form
-          className="flex items-end gap-2"
+          className="flex min-w-0 items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault()
             set({ q: text })
           }}
         >
-          <div className="space-y-1.5">
+          <div className="min-w-0 space-y-1.5">
             <Label htmlFor="f-q">Search slug or title</Label>
-            <Input id="f-q" className="w-56" maxLength={100} value={text} onChange={(e) => setText(e.target.value)} />
+            <Input id="f-q" className="w-56 max-w-full" maxLength={100} value={text} onChange={(e) => setText(e.target.value)} />
           </div>
           <Button type="submit" variant="outline">
             Search

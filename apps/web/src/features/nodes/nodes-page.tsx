@@ -7,11 +7,13 @@ import { LivenessBadge } from '@/components/liveness-badge'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { nodeLabeler } from '@/lib/node-labels'
 import { nodesQuery } from './queries'
 
 export function NodesPage() {
   const query = useQuery(nodesQuery())
   const nodes = query.data?.items
+  const label = nodeLabeler(nodes ?? [])
   const retry = { reload: () => void query.refetch(), fetching: query.isFetching }
   return (
     <>
@@ -55,14 +57,14 @@ export function NodesPage() {
                             params={{ id: n.id }}
                             className="inline-flex min-h-7 max-w-full items-center rounded-sm font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:min-h-11"
                           >
-                            {n.name}
+                            {label(n.id)}
                           </Link>
                           {n.local && <Badge variant="outline" className="text-muted-foreground">local</Badge>}
                         </div>
                         {n.region && <p className="text-xs text-muted-foreground wrap-anywhere @xl:hidden">{n.region}</p>}
                       </TableCell>
                       <TableCell><LivenessBadge liveness={n.liveness} /></TableCell>
-                      <TableCell className="hidden text-muted-foreground @xl:table-cell">{n.region || '—'}</TableCell>
+                      <TableCell className="hidden whitespace-normal text-muted-foreground wrap-anywhere @xl:table-cell">{n.region || '—'}</TableCell>
                       <TableCell className="hidden whitespace-normal text-muted-foreground @xl:table-cell">{n.roles.join(', ') || '—'}</TableCell>
                       <TableCell className="hidden font-mono text-xs text-muted-foreground @xl:table-cell">{n.app_version}</TableCell>
                     </TableRow>

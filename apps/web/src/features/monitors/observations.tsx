@@ -1,12 +1,13 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 import { ProblemNotice } from '@/components/problem-notice'
+import { TableDetail } from '@/components/table-detail'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatRelative } from '@/lib/format'
+import { formatLatency, formatRelative } from '@/lib/format'
 import type { Observation } from './latency'
 import { LatencyChart } from './latency-chart'
 import { NotApplicableNotice } from './node-label'
@@ -86,7 +87,7 @@ export function ObservationsCard({ id }: { id: string }) {
       <CardHeader>
         <CardTitle>Observations</CardTitle>
         {nodeId && (
-          <p className="text-muted-foreground text-xs">
+          <p className="text-muted-foreground text-xs wrap-anywhere">
             As checked by node <span title={nodeId}>{label}</span>, newest first.
           </p>
         )}
@@ -103,7 +104,7 @@ export function ObservationsCard({ id }: { id: string }) {
             {q.isError && <ProblemNotice error={q.error} />}
             {paged && head.isError && (isNotApplicable(head.error) ? <NotApplicableNotice /> : <ProblemNotice error={head.error} />)}
             <LatencyChart rows={rows} nodeLabel={label} monitorId={id} />
-            <Table>
+            <Table scrollLabel="Observation history">
               <TableHeader>
                 <TableRow>
                   <TableHead>Started</TableHead>
@@ -132,12 +133,10 @@ export function ObservationsCard({ id }: { id: string }) {
                       <TableCell>
                         <OutcomeBadge outcome={o.outcome} />
                       </TableCell>
-                      <TableCell>{o.latency_ms != null ? `${o.latency_ms} ms` : '—'}</TableCell>
+                      <TableCell>{formatLatency(o.latency_ms)}</TableCell>
                       <TableCell>{o.status ?? '—'}</TableCell>
                       <TableCell>{o.failure ?? '—'}</TableCell>
-                      <TableCell className="max-w-xs truncate" title={o.message}>
-                        {o.message || '—'}
-                      </TableCell>
+                      <TableCell>{o.message ? <TableDetail text={o.message} /> : '—'}</TableCell>
                     </TableRow>
                   ))
                 )}

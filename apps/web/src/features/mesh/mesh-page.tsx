@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ConsolePageHeader } from '@/components/console-page-header'
 import { LivenessBadge } from '@/components/liveness-badge'
 import { ProblemNotice } from '@/components/problem-notice'
+import { Stat, StatGrid } from '@/components/stat'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -15,7 +16,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatRelative } from '@/lib/format'
+import { formatLag, formatRelative } from '@/lib/format'
+import { nodeLabeler } from '@/lib/node-labels'
 import { EnrollmentDialog } from './enrollment-dialog'
 import { meshQuery, useRevokeNode } from './queries'
 import { StandaloneNotice } from './standalone-notice'
@@ -31,14 +33,14 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function IdList({ ids, names }: { ids: string[]; names: Map<string, string> }) {
+function IdList({ ids, label }: { ids: string[]; label: ReturnType<typeof nodeLabeler> }) {
   if (ids.length === 0) return <p className="text-muted-foreground text-sm">None</p>
   return (
     <ul className="space-y-1 text-sm">
       {ids.map((id) => (
-        <li key={id} className="font-mono">
+        <li key={id} className="font-mono wrap-anywhere">
           {id}
-          {names.has(id) && <span className="text-muted-foreground font-sans"> ({names.get(id)})</span>}
+          {label(id) && <span className="text-muted-foreground font-sans"> ({label(id)})</span>}
         </li>
       ))}
     </ul>
@@ -74,10 +76,7 @@ export function MeshPage() {
   const mesh = query.data!
   const m = mesh.membership
   const canWrite = !!session && can(session, 'mesh:write')
-  const names = new Map<string, string>([
-    ...mesh.peers.map((p): [string, string] => [p.id, p.name]),
-    ...(m?.authorized_members ?? []).map((x): [string, string] => [x.node_id, x.name]),
-  ])
+  const label = nodeLabeler([...(m?.authorized_members ?? []), ...(m?.reachable_peers ?? []), ...mesh.peers])
 
   async function doRevoke() {
     if (!target) return
@@ -116,7 +115,7 @@ export function MeshPage() {
       )}
 
       <Section title="Peers">
-        <Table>
+        <Table scrollLabel="Peer connectivity">
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
@@ -129,8 +128,8 @@ export function MeshPage() {
           <TableBody>
             {mesh.peers.map((p) => (
               <TableRow key={p.id}>
-                <TableCell>
-                  {p.name}
+                <TableCell className="min-w-36 whitespace-normal wrap-anywhere" title={p.id}>
+                  {label(p.id, p.name)}
                   {p.id === mesh.local_node_id && <Badge variant="outline" className="ml-2">local</Badge>}
                 </TableCell>
                 <TableCell>{p.region}</TableCell>
@@ -148,7 +147,7 @@ export function MeshPage() {
       {m ? (
         <>
           <Section title="Authorized members">
-            <Table>
+            <Table scrollLabel="Member roles and actions">
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead>
@@ -159,14 +158,14 @@ export function MeshPage() {
               <TableBody>
                 {m.authorized_members.map((x) => (
                   <TableRow key={x.node_id}>
-                    <TableCell>{x.name}</TableCell>
+                    <TableCell className="whitespace-normal wrap-anywhere" title={x.node_id}>{label(x.node_id, x.name)}</TableCell>
                     <TableCell>{x.role}</TableCell>
                     {canWrite && (
                       <TableCell>
                         <Button
                           variant="outline"
                           size="sm"
-                          aria-label={`Revoke ${x.name}`}
+                          aria-label={`Revoke ${label(x.node_id, x.name)}`}
                           disabled={x.node_id === mesh.local_node_id}
                           title={x.node_id === mesh.local_node_id ? "This node can't revoke itself" : undefined}
                           onClick={() => {
@@ -185,13 +184,13 @@ export function MeshPage() {
             </Table>
           </Section>
           <Section title="Revoked">
-            <IdList ids={m.revoked} names={names} />
+            <IdList ids={m.revoked} label={label} />
           </Section>
           <Section title="Reachable peers">
             {m.reachable_peers.length === 0 ? (
               <p className="text-muted-foreground text-sm">None</p>
             ) : (
-              <Table>
+              <Table scrollLabel="Peer verification">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
@@ -203,7 +202,7 @@ export function MeshPage() {
                 <TableBody>
                   {m.reachable_peers.map((p) => (
                     <TableRow key={p.node_id}>
-                      <TableCell>{p.name}</TableCell>
+                      <TableCell className="min-w-36 whitespace-normal wrap-anywhere" title={p.node_id}>{label(p.node_id, p.name)}</TableCell>
                       <TableCell>{p.role}</TableCell>
                       <TableCell>{p.authority ? 'yes' : 'no'}</TableCell>
                       <TableCell>{formatRelative(p.verified_at)}</TableCell>
@@ -214,13 +213,13 @@ export function MeshPage() {
             )}
           </Section>
           <Section title="Replication peers">
-            <IdList ids={m.replication_peers} names={names} />
+            <IdList ids={m.replication_peers} label={label} />
           </Section>
           <Section title="API replicas">
-            <IdList ids={m.api_replicas} names={names} />
+            <IdList ids={m.api_replicas} label={label} />
           </Section>
           <Section title="Workers">
-            <IdList ids={m.workers} names={names} />
+            <IdList ids={m.workers} label={label} />
           </Section>
           <p className="text-muted-foreground text-sm">
             {m.authority ? 'This node is a membership authority.' : 'This node is not a membership authority.'}
@@ -233,21 +232,12 @@ export function MeshPage() {
 
       {mesh.transport && (
         <Section title="Replication transport">
-          <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-            {(
-              [
-                ['Members', mesh.transport.members],
-                ['Gaps', mesh.transport.gaps],
-                ['Lag p99', mesh.transport.p99_lag_seconds == null ? null : `${mesh.transport.p99_lag_seconds} s`],
-                ['Queue', mesh.transport.queue_size],
-              ] as [string, ReactNode][]
-            ).map(([label, value]) => (
-              <div key={label}>
-                <dt className="text-muted-foreground">{label}</dt>
-                <dd className="font-mono">{value ?? '—'}</dd>
-              </div>
-            ))}
-          </dl>
+          <StatGrid>
+            <Stat label="Members" value={mesh.transport.members ?? '—'} />
+            <Stat label="Replication lag p99" value={formatLag(mesh.transport.p99_lag_seconds)} />
+            <Stat label="Gaps" value={mesh.transport.gaps ?? '—'} />
+            <Stat label="Queue" value={mesh.transport.queue_size ?? '—'} />
+          </StatGrid>
           <p className="text-muted-foreground mt-2 text-xs">Observed {formatRelative(mesh.transport.observed_at)}</p>
         </Section>
       )}
@@ -262,6 +252,7 @@ export function MeshPage() {
         onConfirm={doRevoke}
         body={
           <div className="space-y-3">
+            <p className="font-mono text-xs wrap-anywhere">{target?.id}</p>
             <p>The node loses access to the mesh. This cannot be undone.</p>
             <div className="space-y-1.5">
               <Label htmlFor="revoke-reason">Reason</Label>

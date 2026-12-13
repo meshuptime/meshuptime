@@ -266,6 +266,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Fixed
 
+- Console metrics fit their panels, including fractional replication lag. Narrow screens keep names, maintenance
+  times, and dialog actions readable. Nodes with the same name show distinct IDs, including when revoking a member.
 - The app, node, and standalone Corrosion images update Debian glibc to fix CVE-2026-136270 on amd64
   and arm64. The app and node images remain distroless and run as non-root.
 - CI reuses the versioned `cargo-deny` cache instead of trying to reinstall a restored binary.

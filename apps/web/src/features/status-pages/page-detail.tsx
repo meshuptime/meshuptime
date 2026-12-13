@@ -3,6 +3,8 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import { AnnouncementsOnPage } from '@/features/announcements/on-page'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { DetailHeader } from '@/components/console-page-header'
+import { DetailRow as Row } from '@/components/detail-row'
 import { LocalTime } from '@/components/local-time'
 import { ProblemNotice } from '@/components/problem-notice'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -15,15 +17,6 @@ import { LiveDetails, ProblemList, StalledProvider, PublicSummaryView } from './
 import { StaleNotice, StatusPageDialog } from './page-form'
 import { isNotFound, isStale, refreshStatusPageViews, statusPagePreviewQuery, statusPageQuery, useDeleteStatusPage, type StatusPage } from './queries'
 import { RequireRead, StatusBadge } from './status-pages-page'
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-3 gap-4 py-2 text-sm">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="col-span-2 break-words">{children}</dd>
-    </div>
-  )
-}
 
 function Conflicts({ page }: { page: StatusPage }) {
   if (page.conflicts.length === 0) return null
@@ -61,7 +54,7 @@ function Problems({ page }: { page: StatusPage }) {
 
 function Sections({ page, canMonitors }: { page: StatusPage; canMonitors: boolean }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 wrap-anywhere">
       {page.sections.map((s, i) => (
         <div key={i}>
           <h4 className="mb-1 font-medium">{s.name}</h4>
@@ -226,22 +219,24 @@ function Detail({ id }: { id: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="min-w-0 flex-1 truncate text-lg font-semibold" title={page.title}>
-          {page.title}
-        </h2>
-        <StatusBadge published={page.public} />
-        {showEdit && (
-          <Button variant="outline" disabled={!canEdit} onClick={() => setEditing(page)}>
-            Edit
-          </Button>
+      <DetailHeader
+        title={page.title}
+        meta={<StatusBadge published={page.public} />}
+        actions={(showEdit || canWrite) && (
+          <>
+            {showEdit && (
+              <Button variant="outline" disabled={!canEdit} onClick={() => setEditing(page)}>
+                Edit
+              </Button>
+            )}
+            {canWrite && (
+              <Button variant="destructive" onClick={() => setDeleting(page)}>
+                Delete
+              </Button>
+            )}
+          </>
         )}
-        {canWrite && (
-          <Button variant="destructive" onClick={() => setDeleting(page)}>
-            Delete
-          </Button>
-        )}
-      </div>
+      />
 
       {access.note}
       <Conflicts page={page} />

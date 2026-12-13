@@ -7,6 +7,7 @@ import { CursorTable, type CursorColumn } from '@/components/cursor-table'
 import { ConflictNotice } from '@/components/conflict-notice'
 import { LocalTime } from '@/components/local-time'
 import { ProblemNotice } from '@/components/problem-notice'
+import { TableDetail } from '@/components/table-detail'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -23,21 +24,6 @@ import { ON_EVENTS, STATES, validateLogSearch } from './log-search'
 import { NotificationStateBadge } from './state-badge'
 
 const route = getRouteApi('/_app/notifications/')
-
-const PREVIEW = 40
-
-/** Short text is shown as is; longer text is clipped, with the full text one click away (no hover needed). */
-function LastDetail({ text }: { text: string }) {
-  if (text.length <= PREVIEW) return <span className="text-sm">{text}</span>
-  return (
-    <details className="max-w-xs text-sm">
-      <summary className="cursor-pointer">
-        <span>{`${text.slice(0, PREVIEW)}…`}</span> <span className="text-muted-foreground underline">Show full detail</span>
-      </summary>
-      <p className="mt-1 break-words whitespace-pre-wrap">{text}</p>
-    </details>
-  )
-}
 
 function NextAttempt({ n }: { n: Notification }) {
   if (n.state !== 'pending') return <span className="text-muted-foreground">—</span>
@@ -79,7 +65,7 @@ export function LogPage() {
           <Link
             to="/notifications/channels/$id"
             params={{ id: row.original.channel_id }}
-            className="block max-w-48 truncate hover:underline"
+            className="block min-w-36 max-w-48 whitespace-normal wrap-anywhere hover:underline"
           >
             {channelLabel(names, row.original.channel_id)}
           </Link>
@@ -106,7 +92,7 @@ export function LogPage() {
         header: 'Last detail',
         cell: ({ row }) =>
           row.original.last_detail ? (
-            <LastDetail text={row.original.last_detail} />
+            <TableDetail text={row.original.last_detail} />
           ) : (
             <span className="text-muted-foreground">—</span>
           ),

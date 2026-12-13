@@ -209,6 +209,10 @@ Overview marks any retained values **Stale** and shows when the console last fet
 shows **unavailable**, not zero. The node ID in the top bar identifies the last node to respond, which may differ
 from the node that supplied an earlier cached response.
 
+If two nodes share a name, the console adds the last eight characters of their IDs to tell them apart. It shows
+the full IDs if those endings also match. Check the full ID in the **Revoke** dialog before removing a member.
+Replication lag is shown in milliseconds for values below one second. A dash means the node reported no sample.
+
 Monitors are checked by the nodes the monitor's placement selects; each node records what it saw.
 
 - **Observations** are the individual check results one node recorded: outcome (`up`, `down`, or `couldn't check`),
@@ -430,7 +434,11 @@ row back to it.
 
 ## End-to-end tests
 
-The specs in `apps/web/e2e` run against the live compose stack. `incidents.spec.ts` drives the incident, maintenance, channel and notification-log views end to end: it opens,
+To check console layouts without a running mesh, start `pnpm dev` in `apps/web`. In another terminal in the same
+directory, run `E2E_BASE_URL=http://localhost:5173 pnpm exec playwright test e2e/layout.spec.ts`. These browser
+tests supply their own API responses, including long fractional lag and same-name peers.
+
+The other specs in `apps/web/e2e` run against the live compose stack. `incidents.spec.ts` drives the incident, maintenance, channel and notification-log views end to end: it opens,
 updates, acknowledges, resolves and reopens a manual incident, schedules and cancels a window, and sends a test through
 an email channel to `ops@example.invalid` (it asserts the notification appears in the log, never that it was
 delivered). Incidents can't be deleted, so it resolves its incident and cancels its window, which remain in history; it

@@ -99,7 +99,7 @@ export function NewTokenDialog({
   const errors = form.formState.errors
   return (
     <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-md">
         <form onSubmit={form.handleSubmit(submit)} className="space-y-4" noValidate>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
@@ -110,15 +110,15 @@ export function NewTokenDialog({
             <Input id="nt-name" autoFocus aria-invalid={!!errors.name} {...form.register('name')} />
             {errors.name && <p className="text-destructive text-sm">{errors.name.message}</p>}
           </div>
-          <fieldset className="space-y-2">
+          <fieldset className="min-w-0 space-y-2">
             <legend className="text-sm font-medium">Scopes</legend>
             <Controller
               control={form.control}
               name="scopes"
               render={({ field }) => (
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-x-4 gap-y-1">
                   {allowed.map((s) => (
-                    <div key={s} className="flex items-center gap-2">
+                    <div key={s} className="flex min-h-8 min-w-0 items-center gap-2">
                       <Checkbox
                         id={`nt-scope-${s}`}
                         checked={field.value.includes(s)}
@@ -126,7 +126,7 @@ export function NewTokenDialog({
                           field.onChange(on === true ? [...field.value, s] : field.value.filter((x) => x !== s))
                         }
                       />
-                      <Label htmlFor={`nt-scope-${s}`} className="font-mono text-xs">
+                      <Label htmlFor={`nt-scope-${s}`} className="min-h-8 min-w-0 flex-1 cursor-pointer font-mono text-xs">
                         {s}
                       </Label>
                     </div>

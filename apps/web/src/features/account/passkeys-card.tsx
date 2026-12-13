@@ -45,10 +45,10 @@ function AddPasskey() {
   return (
     <div className="space-y-1.5">
       <Label htmlFor="passkey-name">Passkey name</Label>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <Input
           id="passkey-name"
-          className="max-w-64"
+          className="max-w-64 flex-[1_1_10rem]"
           maxLength={64}
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -96,7 +96,7 @@ export function PasskeysCard() {
         ) : query.isError ? (
           <ProblemNotice error={query.error} />
         ) : (
-          <Table>
+          <Table scrollLabel="Registered passkeys">
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
@@ -107,7 +107,7 @@ export function PasskeysCard() {
             <TableBody>
               {items.map((p) => (
                 <TableRow key={p.id}>
-                  <TableCell>{p.name}</TableCell>
+                  <TableCell className="min-w-24 whitespace-normal wrap-anywhere">{p.name}</TableCell>
                   <TableCell>{formatRelative(p.created_at)}</TableCell>
                   <TableCell>
                     <Tooltip>

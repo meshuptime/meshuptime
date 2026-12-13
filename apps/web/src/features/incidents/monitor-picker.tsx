@@ -29,7 +29,7 @@ export function MonitorPicker({
               checked={checked}
               onCheckedChange={(c) => onChange(c === true ? [...value, id] : value.filter((v) => v !== id))}
             />
-            <label htmlFor={domId} className="min-w-0 flex-1 truncate">
+            <label htmlFor={domId} className="flex min-h-8 min-w-0 flex-1 cursor-pointer items-center wrap-anywhere">
               {monitorLabel(names, id)}
             </label>
           </div>

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { components } from '@/api/schema'
+import { can, sessionQuery } from '@/auth/session'
 import { ProblemNotice } from '@/components/problem-notice'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -7,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { nodesQuery } from '@/features/nodes/queries'
 import { formatRelative } from '@/lib/format'
+import { nodeLabeler } from '@/lib/node-labels'
 import { scheduleQuery } from './queries'
 import { isOneRunner } from './schema'
 
@@ -16,19 +18,21 @@ export function ScheduleCard({ id }: { id: string }) {
   const s = query.data
 
   // Names come from the rank; the nodes list only fills in nodes the rank leaves out.
-  const ranked = new Map(s?.rank.map((n) => [n.node_id, n.name]))
+  const { data: session } = useQuery(sessionQuery)
+  const ranked = new Set(s?.rank.map((n) => n.node_id))
   const wanted = [s?.last_run?.node_id, ...(s?.windows.map((w) => w.owner) ?? []), ...(s?.assigned ?? [])]
   const missing = wanted.some((n) => n && !ranked.has(n))
-  const nodes = useQuery({ ...nodesQuery(), enabled: missing })
-  const nameOf = (nodeId: string) =>
-    ranked.get(nodeId) ?? nodes.data?.items.find((n) => n.id === nodeId)?.name ?? nodeId
+  const canRead = !!session && can(session, 'nodes:read')
+  const nodes = useQuery({ ...nodesQuery(), enabled: missing && canRead })
+  const label = nodeLabeler([...(canRead ? nodes.data?.items ?? [] : []), ...(s?.rank ?? [])])
+  const nameOf = (nodeId: string) => label(nodeId) ?? nodeId
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Schedule</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4 text-sm">
+      <CardContent className="space-y-4 text-sm wrap-anywhere">
         {query.isPending && <Skeleton className="h-24 w-full" />}
         {query.isError && <ProblemNotice error={query.error} />}
         {s && (
@@ -45,8 +49,8 @@ export function ScheduleCard({ id }: { id: string }) {
                 <h3 className="text-muted-foreground">Assigned nodes</h3>
                 <ul aria-label="Assigned nodes" className="flex flex-wrap gap-2">
                   {(s.assigned.length > 0 ? s.assigned : s.rank.map((n) => n.node_id)).map((n) => (
-                    <li key={n}>
-                      <Badge variant="outline">{nameOf(n)}</Badge>
+                    <li key={n} className="min-w-0">
+                      <Badge variant="outline" className="h-auto max-w-full whitespace-normal">{nameOf(n)}</Badge>
                     </li>
                   ))}
                 </ul>
@@ -70,7 +74,7 @@ function OneRunner({ s, nameOf }: { s: Schedule; nameOf: (id: string) => string 
         <ol aria-label="Rotation" className="list-decimal space-y-0.5 pl-5">
           {s.rank.map((n) => (
             <li key={n.node_id}>
-              {n.name} <span className="text-muted-foreground">({n.region})</span>
+              {nameOf(n.node_id)} <span className="text-muted-foreground">({n.region})</span>
             </li>
           ))}
         </ol>
@@ -83,7 +87,7 @@ function OneRunner({ s, nameOf }: { s: Schedule; nameOf: (id: string) => string 
       )}
       <div className="space-y-1">
         <h3 className="text-muted-foreground">Next windows</h3>
-        <Table>
+        <Table scrollLabel="Upcoming check windows">
           <TableHeader>
             <TableRow>
               <TableHead>Window</TableHead>
@@ -94,7 +98,7 @@ function OneRunner({ s, nameOf }: { s: Schedule; nameOf: (id: string) => string 
             {s.windows.map((w, i) => (
               <TableRow key={w.start}>
                 <TableCell>{i === 0 ? 'Now' : formatRelative(w.start)}</TableCell>
-                <TableCell>{w.owner ? nameOf(w.owner) : '—'}</TableCell>
+                <TableCell className="whitespace-normal">{w.owner ? nameOf(w.owner) : '—'}</TableCell>
               </TableRow>
             ))}
           </TableBody>

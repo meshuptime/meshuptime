@@ -13,6 +13,7 @@ import { AccountProblem } from './account-problem'
 import { NewTokenDialog } from './new-token-dialog'
 import { accountTokensQuery, mintOnce, useCreateToken, useRevokeToken } from './queries'
 import { SCOPES } from './scopes'
+import { TokenScopes } from './token-scopes'
 
 export function TokensCard() {
   const query = useQuery(accountTokensQuery)
@@ -36,9 +37,9 @@ export function TokensCard() {
 
   return (
     <Card role="region" aria-label="Personal access tokens">
-      <CardHeader className="flex-row items-center justify-between">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-2">
         <CardTitle>Personal access tokens</CardTitle>
-        <Button onClick={() => setCreating(true)}>New token</Button>
+        <Button className="max-md:min-h-11" onClick={() => setCreating(true)}>New token</Button>
       </CardHeader>
       <CardContent className="space-y-3">
         {query.isPending ? (
@@ -48,7 +49,7 @@ export function TokensCard() {
         ) : query.data.items.length === 0 ? (
           <p className="text-muted-foreground text-sm">No API tokens.</p>
         ) : (
-          <Table>
+          <Table scrollLabel="Personal token scopes and actions">
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
@@ -61,16 +62,8 @@ export function TokensCard() {
             <TableBody>
               {query.data.items.map((t) => (
                 <TableRow key={t.id}>
-                  <TableCell className="font-medium">{t.name}</TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      {t.scopes.map((s) => (
-                        <Badge key={s} variant="outline" className="font-mono">
-                          {s}
-                        </Badge>
-                      ))}
-                    </div>
-                  </TableCell>
+                  <TableCell className="min-w-32 font-medium whitespace-normal wrap-anywhere">{t.name}</TableCell>
+                  <TableCell><TokenScopes scopes={t.scopes} /></TableCell>
                   <TableCell>{formatRelative(t.created_at)}</TableCell>
                   <TableCell>
                     {t.expired ? (
