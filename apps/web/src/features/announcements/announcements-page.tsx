@@ -5,7 +5,7 @@ import { can, sessionQuery } from '@/auth/session'
 import { CursorTable, type CursorColumn } from '@/components/cursor-table'
 import { LocalTime } from '@/components/local-time'
 import { ProblemNotice } from '@/components/problem-notice'
-import { Stat } from '@/components/stat'
+import { Stat, StatGrid } from '@/components/stat'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -51,7 +51,7 @@ export const SeverityBadge = ({ severity }: { severity: Announcement['severity']
 export function Window({ a }: { a: Pick<Announcement, 'starts_at' | 'ends_at'> }) {
   if (!a.starts_at && !a.ends_at) return <span className="text-muted-foreground">—</span>
   return (
-    <span className="block text-sm whitespace-nowrap">
+    <span className="block text-sm whitespace-normal">
       {a.starts_at && (
         <span className="block">
           From <LocalTime iso={a.starts_at} />
@@ -72,7 +72,7 @@ function Pages({ a }: { a: Announcement }) {
   if (a.page_labels == null) return <span className="text-muted-foreground">not visible</span>
   if (a.page_labels.length === 0) return <span className="text-muted-foreground">—</span>
   return (
-    <ul className="text-sm">
+    <ul className="min-w-36 max-w-xs text-sm whitespace-normal wrap-anywhere">
       {a.page_labels.map((p) => (
         <li key={p.id}>
           <Link to="/status-pages/$id" params={{ id: p.id }} className="underline">
@@ -89,14 +89,14 @@ function SummaryStrip({ page }: { page?: string }) {
   if (isError) return <ProblemNotice error={error} />
   if (!s) return <Skeleton className="h-14 w-full" />
   return (
-    <div className="grid grid-cols-3 gap-4 sm:grid-cols-6">
+    <StatGrid compact>
       <Stat label="Total" value={s.total} id="an-total" />
       <Stat label="Draft" value={s.draft} id="an-draft" />
       <Stat label="Scheduled" value={s.scheduled} id="an-scheduled" />
       <Stat label="Active" value={s.active} id="an-active" />
       <Stat label="Expired" value={s.expired} id="an-expired" />
       <Stat label="Limit" value={s.max} id="an-max" />
-    </div>
+    </StatGrid>
   )
 }
 
@@ -115,12 +115,12 @@ function columnsFor(x: Actions): CursorColumn<Announcement>[] {
       id: 'title',
       header: 'Title',
       cell: ({ row }) => (
-        <div className="max-w-sm">
+        <div className="min-w-40 max-w-sm whitespace-normal wrap-anywhere">
           <Link
             to="/announcements/$id"
             params={{ id: row.original.id }}
             title={row.original.title}
-            className="block truncate font-medium hover:underline"
+            className="block font-medium hover:underline"
           >
             {row.original.title}
           </Link>
@@ -139,7 +139,7 @@ function columnsFor(x: Actions): CursorColumn<Announcement>[] {
     },
     { id: 'state', header: 'State', cell: ({ row }) => <StateBadge state={row.original.state} /> },
     { id: 'pages', header: 'Pages', cell: ({ row }) => <Pages a={row.original} /> },
-    { id: 'window', header: 'Window', cell: ({ row }) => <Window a={row.original} /> },
+    { id: 'window', header: 'Window', cell: ({ row }) => <div className="min-w-48"><Window a={row.original} /></div> },
     { id: 'notify', header: 'Notify', cell: ({ row }) => (row.original.notify ? 'Yes' : 'No') },
   ]
   if (x.canWrite) {
@@ -206,9 +206,9 @@ function AnnouncementsList() {
     <div className="space-y-4">
       <SummaryStrip page={search.page} />
       <div className="flex flex-wrap items-end gap-4">
-        <fieldset className="space-y-1.5">
+        <fieldset className="min-w-0 space-y-1.5">
           <legend className="text-sm leading-none font-medium">State</legend>
-          <div className="flex gap-3 pt-1 text-sm">
+          <div className="flex flex-wrap gap-3 pt-1 text-sm">
             {STATES.map((s) => (
               <div key={s} className="flex items-center gap-1.5">
                 <Checkbox id={`f-state-${s}`} checked={selected.includes(s)} onCheckedChange={(c) => toggle(s, c === true)} />

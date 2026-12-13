@@ -6,12 +6,14 @@ import { ApiError } from '@/api/errors'
 import { can, sessionQuery } from '@/auth/session'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ConsoleBackLink, ConsolePageHeader } from '@/components/console-page-header'
+import { CodeRow as Row } from '@/components/detail-row'
 import { ProblemNotice } from '@/components/problem-notice'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { formatLatency } from '@/lib/format'
 import { ConflictsBanner } from './conflicts-banner'
 import { HealthCard } from './health-card'
 import { HeartbeatTokenDialog } from './heartbeat-token-dialog'
@@ -23,15 +25,6 @@ import { refreshMonitorViews, useDeleteMonitor, useIssueHeartbeatToken, useMonit
 import { Revisions } from './revisions'
 import { ScheduleCard } from './schedule-card'
 import { fromResponse, HEALTH_RULE_LABELS, isOneRunner, type MonitorResponse, type MonitorWrite, toWriteBody } from './schema'
-
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex justify-between gap-4 py-1.5 text-sm">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="text-right font-mono break-all">{value}</dd>
-    </div>
-  )
-}
 
 function checkRows(c: NonNullable<MonitorResponse['check']>): [string, React.ReactNode][] {
   switch (c.type) {
@@ -272,7 +265,7 @@ export function MonitorDetail({ id }: { id: string }) {
             <dl className="divide-y">
               {monitor.check && checkRows(monitor.check).map(([k, v]) => <Row key={k} label={k} value={v} />)}
               {monitor.interval_seconds != null && <Row label="Interval" value={`${monitor.interval_seconds}s`} />}
-              {monitor.timeout_ms != null && <Row label="Timeout" value={`${monitor.timeout_ms} ms`} />}
+              {monitor.timeout_ms != null && <Row label="Timeout" value={formatLatency(monitor.timeout_ms)} />}
               {/* Heartbeat monitors are pinged, not checked: no node runs their windows. */}
               {monitor.check && !heartbeat && <Row label="Run on" value={policyText(monitor.policy)} />}
               {monitor.check && <Row label="Health policy" value={healthText(monitor.health, monitor.policy)} />}

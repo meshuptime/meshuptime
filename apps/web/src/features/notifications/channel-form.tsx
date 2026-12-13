@@ -361,7 +361,7 @@ function ChannelFormBody({
           control={form.control}
           name="events"
           render={({ field }) => (
-            <div className="grid grid-cols-2 gap-1.5 pt-1">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-x-3 gap-y-1 pt-1">
               {EVENTS.map((e) => (
                 <div key={e} className="flex items-center gap-2 text-sm">
                   <Checkbox
@@ -370,17 +370,15 @@ function ChannelFormBody({
                     aria-describedby={e === 'announcement' ? 'ch-ev-announcement-help' : undefined}
                     onCheckedChange={(c) => field.onChange(c === true ? [...field.value, e] : field.value.filter((x) => x !== e))}
                   />
-                  <label htmlFor={`ch-ev-${e}`}>{e}</label>
-                  {e === 'announcement' && (
-                    <span id="ch-ev-announcement-help" className="text-muted-foreground text-xs">
-                      Sent once, when an announcement with Notify on is published. A channel's monitor selection doesn't apply to announcements.
-                    </span>
-                  )}
+                  <label className="flex min-h-8 flex-1 cursor-pointer items-center" htmlFor={`ch-ev-${e}`}>{e}</label>
                 </div>
               ))}
             </div>
           )}
         />
+        <p id="ch-ev-announcement-help" className="text-xs text-muted-foreground">
+          Sent once, when an announcement with Notify on is published. A channel's monitor selection doesn't apply to announcements.
+        </p>
         <FieldMessage message={errors.events?.message} />
       </fieldset>
       {isStale(error) ? (
@@ -426,7 +424,7 @@ export function ChannelDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{channel ? 'Edit channel' : 'New channel'}</DialogTitle>
           <DialogDescription>Where notifications about incidents, maintenance and announcements go.</DialogDescription>

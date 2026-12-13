@@ -140,7 +140,7 @@ export function IncidentDetail({ id, listSearch }: { id: string; listSearch?: In
       )}
 
       <Card>
-        <CardContent className="grid gap-x-8 gap-y-2 pt-6 text-sm sm:grid-cols-2">
+        <CardContent className="grid grid-cols-1 gap-x-8 gap-y-2 text-sm wrap-anywhere sm:grid-cols-2">
           <div className="flex flex-wrap gap-1">
             <span className="text-muted-foreground">Monitors:</span>
             {inc.monitors.map((m, i) => (

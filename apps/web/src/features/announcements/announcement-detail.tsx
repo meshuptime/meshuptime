@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import type { ReactNode } from 'react'
 import { can, sessionQuery } from '@/auth/session'
+import { DetailHeader } from '@/components/console-page-header'
+import { DetailRow as Row } from '@/components/detail-row'
 import { LocalTime } from '@/components/local-time'
 import { ProblemNotice } from '@/components/problem-notice'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -13,15 +14,6 @@ import { canExpire, useAnnouncementActions } from './announcement-actions'
 import { RequireRead, SeverityBadge, StateBadge, Window } from './announcements-page'
 import { useAnnouncementAccess } from './edit-access'
 import { announcementQuery, isNotFound, type Announcement } from './queries'
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-3 gap-4 py-2 text-sm">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="col-span-2 break-words">{children}</dd>
-    </div>
-  )
-}
 
 /** "All pages", the labels the API gave (linked), or "not visible" when it withheld them (no `status_pages:read`). */
 function PagesValue({ a }: { a: Announcement }) {
@@ -81,13 +73,10 @@ function Detail({ id }: { id: string }) {
   const a = query.data
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="min-w-0 flex-1 truncate text-lg font-semibold" title={a.title}>
-          {a.title}
-        </h2>
-        <SeverityBadge severity={a.severity} />
-        <StateBadge state={a.state} />
-        {access.canWrite && (
+      <DetailHeader
+        title={a.title}
+        meta={<><SeverityBadge severity={a.severity} /><StateBadge state={a.state} /></>}
+        actions={access.canWrite && (
           <>
             <Button variant="outline" disabled={!access.canEdit} onClick={() => actions.edit(a)}>
               Edit
@@ -102,7 +91,7 @@ function Detail({ id }: { id: string }) {
             </Button>
           </>
         )}
-      </div>
+      />
 
       {access.note}
       {actions.notice}

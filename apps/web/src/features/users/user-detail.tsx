@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { ApiError } from '@/api/errors'
 import { can, sessionQuery } from '@/auth/session'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { ConsoleBackLink, ConsolePageHeader } from '@/components/console-page-header'
 import { ProblemNotice } from '@/components/problem-notice'
 import { ShowOnceDialog } from '@/components/show-once-dialog'
 import { Button } from '@/components/ui/button'
@@ -165,7 +166,7 @@ function Passkeys({ id, canWrite }: { id: string; canWrite: boolean }) {
         ) : query.data.items.length === 0 ? (
           <p className="text-muted-foreground text-sm">No passkeys registered.</p>
         ) : (
-          <Table>
+          <Table scrollLabel="Registered passkeys">
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
@@ -176,7 +177,7 @@ function Passkeys({ id, canWrite }: { id: string; canWrite: boolean }) {
             <TableBody>
               {query.data.items.map((p) => (
                 <TableRow key={p.id}>
-                  <TableCell>{p.name}</TableCell>
+                  <TableCell className="min-w-24 whitespace-normal wrap-anywhere">{p.name}</TableCell>
                   <TableCell>{formatRelative(p.created_at)}</TableCell>
                   {canWrite && (
                     <TableCell>
@@ -225,10 +226,15 @@ export function UserDetail({ id }: { id: string }) {
   const [actionError, setActionError] = useState<unknown>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  if (query.isPending) return <Skeleton className="h-60 w-full" />
-  if (query.isError && !query.data) return <ProblemNotice error={query.error} />
+  const back = <ConsoleBackLink to="/users">Back to users</ConsoleBackLink>
+  if (!query.data) return (
+    <>
+      <ConsolePageHeader title="User details" back={back} />
+      {query.isPending ? <Skeleton className="h-60 w-full" /> : <ProblemNotice error={query.error} />}
+    </>
+  )
 
-  const user = query.data!
+  const user = query.data
   const canWrite = !!session && can(session, 'users:write')
   const deleted = user.status === 'deleted'
 
@@ -245,38 +251,35 @@ export function UserDetail({ id }: { id: string }) {
   return (
     <div className="space-y-4">
       {query.isError && <ProblemNotice error={query.error} />}
-      <div className="flex items-center gap-3">
-        <Link to="/users" className="text-muted-foreground text-sm hover:underline">
-          Users
-        </Link>
-        <h2 className="text-lg font-semibold">{userLabel(user)}</h2>
-        <StatusBadge status={user.status} />
-      </div>
+      <ConsolePageHeader
+        title={userLabel(user)}
+        back={back}
+        meta={<StatusBadge status={user.status} />}
+        actions={canWrite && !deleted && (
+          <>
+            <Button
+              variant="outline"
+              disabled={issue.isPending}
+              onClick={() =>
+                void run(async () => {
+                  const e = await issue.mutateAsync()
+                  setLink({ url: enrollmentLink(e.token), expiresAt: e.expires_at })
+                  issue.reset() // drop the secret from mutation state; only the dialog keeps it
+                })
+              }
+            >
+              Issue enrollment link
+            </Button>
+            <Button variant="outline" onClick={() => setConfirm('revoke')}>
+              Revoke sessions
+            </Button>
+            <Button variant="destructive" onClick={() => setConfirm('delete')}>
+              Delete user
+            </Button>
+          </>
+        )}
+      />
       {deleted && <p className="text-muted-foreground text-sm">This user was deleted and can't be changed.</p>}
-
-      {canWrite && !deleted && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            disabled={issue.isPending}
-            onClick={() =>
-              void run(async () => {
-                const e = await issue.mutateAsync()
-                setLink({ url: enrollmentLink(e.token), expiresAt: e.expires_at })
-                issue.reset() // drop the secret from mutation state; only the dialog keeps it
-              })
-            }
-          >
-            Issue enrollment link
-          </Button>
-          <Button variant="outline" onClick={() => setConfirm('revoke')}>
-            Revoke sessions
-          </Button>
-          <Button variant="destructive" onClick={() => setConfirm('delete')}>
-            Delete user
-          </Button>
-        </div>
-      )}
       {actionError != null && <UserProblem error={actionError} />}
       {notice && <p className="text-sm">{notice}</p>}
 

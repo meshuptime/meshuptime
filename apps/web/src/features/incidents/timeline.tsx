@@ -92,7 +92,7 @@ function Details({ e }: { e: IncidentEvent }) {
 export function Timeline({ events }: { events: IncidentEvent[] }) {
   if (events.length === 0) return <p className="text-muted-foreground text-sm">No events yet.</p>
   return (
-    <ol className="space-y-4 border-l pl-4">
+    <ol className="space-y-4 border-l pl-4 wrap-anywhere">
       {events.map((e) => (
         <li key={e.id} className="space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-sm">

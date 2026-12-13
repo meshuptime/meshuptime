@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { components } from '@/api/schema'
 import { LocalTime } from '@/components/local-time'
+import { Stat, StatGrid } from '@/components/stat'
 import { Badge } from '@/components/ui/badge'
 import { Window } from '@/features/announcements/announcements-page'
 import type { Tone } from '@/lib/format'
@@ -69,17 +70,6 @@ export const LiveOverall = ({ live }: { live: StatusPageLive | null }) =>
 
 const COMPONENT_STATES: ComponentState[] = ['operational', 'degraded', 'outage', 'maintenance', 'unknown']
 
-function Figure({ label, value, id }: { label: string; value: number; id: string }) {
-  return (
-    <div>
-      <div className="text-muted-foreground text-xs">{label}</div>
-      <div className="text-lg font-semibold tabular-nums" data-testid={id}>
-        {value}
-      </div>
-    </div>
-  )
-}
-
 /** The board's counts for a page, as the API gives them. */
 export function LiveDetails({ live }: { live: StatusPageLive | null }) {
   if (!live) {
@@ -95,17 +85,17 @@ export function LiveDetails({ live }: { live: StatusPageLive | null }) {
         <span className="text-muted-foreground">Overall</span>
         <OverallBadge state={live.overall} />
       </div>
-      <div className="grid grid-cols-3 gap-4 sm:grid-cols-5">
+      <StatGrid>
         {COMPONENT_STATES.map((s) => (
-          <Figure key={s} label={`Components ${s}`} value={live.components[s]} id={`live-components-${s}`} />
+          <Stat key={s} label={`Components ${s}`} value={live.components[s]} id={`live-components-${s}`} />
         ))}
-      </div>
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Figure label="Active incidents" value={live.active_incidents} id="live-incidents" />
-        <Figure label="Active maintenance" value={live.active_maintenance} id="live-maintenance-active" />
-        <Figure label="Upcoming maintenance" value={live.upcoming_maintenance} id="live-maintenance-upcoming" />
-        <Figure label="Active announcements" value={live.active_announcements} id="live-announcements" />
-      </div>
+      </StatGrid>
+      <StatGrid>
+        <Stat label="Active incidents" value={live.active_incidents} id="live-incidents" />
+        <Stat label="Active maintenance" value={live.active_maintenance} id="live-maintenance-active" />
+        <Stat label="Upcoming maintenance" value={live.upcoming_maintenance} id="live-maintenance-upcoming" />
+        <Stat label="Active announcements" value={live.active_announcements} id="live-announcements" />
+      </StatGrid>
     </div>
   )
 }
@@ -151,7 +141,7 @@ export function ProblemList({ problems }: { problems: StatusPage['problems'] }) 
 export function PublicSummaryView({ summary: s }: { summary: PublicSummary }) {
   const { incidents, maintenance } = s
   return (
-    <div className="space-y-4 text-sm">
+    <div className="space-y-4 text-sm wrap-anywhere">
       <div>
         <h4 className="font-medium">{s.page.title}</h4>
         {s.page.description && <p className="whitespace-pre-wrap">{s.page.description}</p>}
@@ -166,13 +156,13 @@ export function PublicSummaryView({ summary: s }: { summary: PublicSummary }) {
       </div>
       {s.sections.map((sec, i) => (
         <div key={i}>
-          <div className="mb-1 flex items-center gap-2">
+          <div className="mb-1 flex flex-wrap items-center gap-2">
             <h4 className="font-medium">{sec.name}</h4>
             <OverallBadge state={sec.state} />
           </div>
           <ul className="divide-y rounded-lg border">
             {sec.components.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-3 px-3 py-2">
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
                 <span>{c.name}</span>
                 <span className="flex items-center gap-2">
                   {c.uptime?.percent != null && <span className="text-muted-foreground text-xs">{`${c.uptime.percent}%`}</span>}

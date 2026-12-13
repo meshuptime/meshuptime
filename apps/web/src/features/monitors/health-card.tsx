@@ -3,7 +3,7 @@ import { ProblemNotice } from '@/components/problem-notice'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatRelative } from '@/lib/format'
+import { formatLatency, formatRelative } from '@/lib/format'
 import { reasonLabel } from './health'
 import { HealthBadge } from './health-badge'
 import { useNodeName } from './node-name'
@@ -38,7 +38,7 @@ export function HealthCard({ id }: { id: string }) {
             {h.probes.length === 0 ? (
               <p className="text-muted-foreground text-sm">No probe has reported yet.</p>
             ) : (
-              <Table>
+              <Table scrollLabel="Probe results">
                 <TableHeader>
                   <TableRow>
                     <TableHead>Node</TableHead>
@@ -52,17 +52,17 @@ export function HealthCard({ id }: { id: string }) {
                 <TableBody>
                   {h.probes.map((p) => (
                     <TableRow key={p.node_id}>
-                      <TableCell title={p.node_id}>{nodeName(p.node_id)}</TableCell>
+                      <TableCell title={p.node_id} className="min-w-32 whitespace-normal wrap-anywhere">{nodeName(p.node_id)}</TableCell>
                       <TableCell>{p.region}</TableCell>
                       <TableCell>
                         <span className={p.verdict === 'down' ? 'text-destructive' : p.verdict === 'probe_error' ? 'text-muted-foreground' : ''}>
                           {VERDICT[p.verdict] ?? p.verdict}
                         </span>
                         {p.verdict === 'probe_error' && p.message && (
-                          <span className="text-muted-foreground block text-xs">{p.message}</span>
+                          <span className="block min-w-40 max-w-xs text-xs whitespace-normal text-muted-foreground wrap-anywhere">{p.message}</span>
                         )}
                       </TableCell>
-                      <TableCell>{p.latency_ms != null ? `${p.latency_ms} ms` : '—'}</TableCell>
+                      <TableCell>{formatLatency(p.latency_ms)}</TableCell>
                       <TableCell>
                         <time dateTime={p.observed_at}>{formatRelative(p.observed_at)}</time>
                       </TableCell>

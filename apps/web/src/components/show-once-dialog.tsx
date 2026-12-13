@@ -55,7 +55,7 @@ export function ShowOnceDialog({
           <DialogDescription>{description ?? 'This is the only time it will be shown.'}</DialogDescription>
         </DialogHeader>
         <div className="flex items-center gap-2">
-          <code className="bg-muted min-w-0 flex-1 rounded-md px-3 py-2 font-mono text-sm break-all select-all">
+          <code className="bg-muted max-h-[35dvh] min-w-0 flex-1 overflow-y-auto rounded-md px-3 py-2 font-mono text-sm break-all select-all">
             {secret}
           </code>
           <Button type="button" variant="outline" size="sm" onClick={copy}>

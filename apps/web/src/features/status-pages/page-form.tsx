@@ -219,8 +219,8 @@ function SectionComponents({
         const e = errors?.[ci]
         return (
           <div key={f.id} className="bg-muted/40 space-y-2 rounded-lg border p-2">
-            <div className="flex items-start gap-2">
-              <div data-slot="field" className="min-w-0 flex-1 space-y-1">
+            <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[1fr_1fr_auto]">
+              <div data-slot="field" className="min-w-0 space-y-1">
                 <NativeSelect
                   aria-label={`Section ${n} component ${m} monitor`}
                   aria-invalid={!!e?.monitor_id}
@@ -248,7 +248,7 @@ function SectionComponents({
                 </NativeSelect>
                 <FieldMessage message={e?.monitor_id?.message} />
               </div>
-              <div data-slot="field" className="min-w-0 flex-1 space-y-1">
+              <div data-slot="field" className="min-w-0 space-y-1">
                 <Input
                   aria-label={`Section ${n} component ${m} name`}
                   placeholder="Name shown on the page"
@@ -502,7 +502,7 @@ function PageFormBody({
         Unpublished pages are drafts: the public listener never serves them. 0 uptime days hides the uptime bars. Leave blank for the default of 90.
       </p>
 
-      <fieldset className="space-y-2">
+      <fieldset className="min-w-0 space-y-2">
         <legend className="text-sm leading-none font-medium">Domains</legend>
         {domains.fields.map((f, i) => (
           <div key={f.id} data-slot="field" className="space-y-1">
@@ -534,14 +534,14 @@ function PageFormBody({
         <p className="text-muted-foreground text-xs">Up to {LIMITS.domainsMax} hostnames that serve this page at /.</p>
       </fieldset>
 
-      <fieldset className="space-y-3">
+      <fieldset className="min-w-0 space-y-3">
         <legend className="text-sm leading-none font-medium">Sections</legend>
         {sections.fields.map((f, si) => {
           const n = si + 1
           return (
             <div key={f.id} className="space-y-2 rounded-lg border p-3">
-              <div className="flex items-start gap-2">
-                <div data-slot="field" className="min-w-0 flex-1 space-y-1">
+              <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[1fr_auto]">
+                <div data-slot="field" className="min-w-0 space-y-1">
                   <Input
                     aria-label={`Section ${n} name`}
                     placeholder="Section name"
@@ -682,7 +682,7 @@ export function StatusPageDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{page ? 'Edit status page' : 'New status page'}</DialogTitle>
           <DialogDescription>

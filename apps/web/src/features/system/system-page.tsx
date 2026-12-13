@@ -1,19 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
+import { CodeRow as Row } from '@/components/detail-row'
 import { ProblemNotice } from '@/components/problem-notice'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatDuration, formatRelative } from '@/lib/format'
+import { formatDuration, formatLag, formatRelative } from '@/lib/format'
 import { healthQuery, systemQuery } from './queries'
-
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="flex justify-between gap-4 py-1.5 text-sm">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="text-right font-mono">{value}</dd>
-    </div>
-  )
-}
 
 export function SystemPage() {
   const sys = useQuery(systemQuery())
@@ -66,12 +58,12 @@ export function SystemPage() {
               <Row label="Warm-up" value={h.readiness.warmup} />
               <Row label="Shutting down" value={String(h.readiness.shutting_down)} />
               <Row label="Monitoring" value={h.monitoring.status === 'not_running' ? 'not running' : h.monitoring.status} />
-              <Row label="Mesh peers" value={`${h.mesh.peers} (${h.mesh.alive} alive, ${h.mesh.suspect} suspect, ${h.mesh.down} down)`} />
+              <Row label="Mesh peers" value={`${h.mesh.peers} (${h.mesh.alive} alive, ${h.mesh.suspect} suspect, ${h.mesh.down} down, ${h.mesh.unknown} unknown, ${h.mesh.left} left)`} />
               {h.replication && (
                 <>
                   <Row label="Replication members" value={h.replication.members ?? '—'} />
                   <Row label="Replication gaps" value={h.replication.gaps ?? '—'} />
-                  <Row label="Replication lag p99" value={h.replication.p99_lag_seconds == null ? '—' : `${h.replication.p99_lag_seconds} s`} />
+                  <Row label="Replication lag p99" value={formatLag(h.replication.p99_lag_seconds)} />
                   <Row label="Replication queue" value={h.replication.queue_size ?? '—'} />
                 </>
               )}

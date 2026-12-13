@@ -4,6 +4,8 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { can, sessionQuery } from '@/auth/session'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { DetailHeader } from '@/components/console-page-header'
+import { DetailRow as Row } from '@/components/detail-row'
 import { LocalTime } from '@/components/local-time'
 import { ProblemNotice } from '@/components/problem-notice'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -24,15 +26,6 @@ import {
   type Channel,
 } from './channel-queries'
 import { DeliverableBy, EnabledBadge } from './channel-bits'
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-3 gap-4 py-2 text-sm">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="col-span-2 break-words">{children}</dd>
-    </div>
-  )
-}
 
 function Monitors({ channel }: { channel: Channel }) {
   const { data: names } = useQuery(monitorNamesQuery())
@@ -165,13 +158,10 @@ export function ChannelDetail({ id }: { id: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="min-w-0 flex-1 truncate text-lg font-semibold" title={channel.name}>
-          {channel.name}
-        </h2>
-        <Badge variant="outline">{channel.target.type}</Badge>
-        <EnabledBadge enabled={channel.enabled} />
-        {canWrite && (
+      <DetailHeader
+        title={channel.name}
+        meta={<><Badge variant="outline">{channel.target.type}</Badge><EnabledBadge enabled={channel.enabled} /></>}
+        actions={canWrite && (
           <>
             <Button variant="outline" disabled={test.isPending} onClick={() => void sendTest()}>
               Send test
@@ -184,7 +174,7 @@ export function ChannelDetail({ id }: { id: string }) {
             </Button>
           </>
         )}
-      </div>
+      />
 
       {warning && (
         <Alert role="status">

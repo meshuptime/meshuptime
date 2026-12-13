@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { useId, useState } from 'react'
+import { useCallback, useId, useState } from 'react'
+import { formatLatency } from '@/lib/format'
 import { latencyPoints, latencySegments, type Observation } from './latency'
 import { useNodeName } from './node-name'
 import { uptimeQuery } from './queries'
@@ -7,9 +8,8 @@ import { uptimeQuery } from './queries'
 /** The window of the summary line, in hours: the same default as the uptime card, so they share one request. */
 const SUMMARY_HOURS = 24
 
-const W = 640
 const H = 200
-const PAD = { l: 44, r: 12, t: 12, b: 24 }
+const PAD = { l: 54, r: 12, t: 12, b: 24 }
 
 /** Round the axis maximum up to a clean tick step. */
 function niceMax(max: number): { top: number; step: number } {
@@ -32,7 +32,7 @@ function useLatencySummary(monitorId: string): string {
   const where = `the last ${SUMMARY_HOURS} hours on ${nodeName(q.data.node_id)} (hourly rollups)`
   const { latency_avg_ms: avg, latency_max_ms: max } = q.data
   if (avg == null && max == null) return `No latency recorded in ${where}.`
-  return `Last ${SUMMARY_HOURS} hours on ${nodeName(q.data.node_id)} (hourly rollups): avg ${avg ?? '—'} ms, max ${max ?? '—'} ms.`
+  return `Last ${SUMMARY_HOURS} hours on ${nodeName(q.data.node_id)} (hourly rollups): avg ${formatLatency(avg)}, max ${formatLatency(max)}.`
 }
 
 /**
@@ -44,13 +44,23 @@ export function LatencyChart({ rows, nodeLabel, monitorId }: { rows: Observation
   const [hover, setHover] = useState<number | null>(null)
   const titleId = useId()
   const summary = useLatencySummary(monitorId)
+  // Size the plot to its panel, keeping SVG text and markers at a readable size as the sidebar moves.
+  const [width, setWidth] = useState(640)
+  const measure = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width > 0) setWidth(entry.contentRect.width)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
 
   if (points.length === 0) return <p className="text-muted-foreground text-sm">No latency data in the loaded checks.</p>
 
   const { top, step } = niceMax(Math.max(0, ...points.map((p) => p.ms ?? 0)))
   const t0 = points[0].t
   const t1 = points[points.length - 1].t
-  const x = (t: number) => PAD.l + (t1 === t0 ? (W - PAD.l - PAD.r) / 2 : ((t - t0) / (t1 - t0)) * (W - PAD.l - PAD.r))
+  const x = (t: number) => PAD.l + (t1 === t0 ? 0.5 : (t - t0) / (t1 - t0)) * (width - PAD.l - PAD.r)
   const y = (ms: number | null) => (ms == null ? H - PAD.b : PAD.t + (1 - ms / top) * (H - PAD.t - PAD.b))
   const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step)
   const segments = latencySegments(points)
@@ -59,25 +69,28 @@ export function LatencyChart({ rows, nodeLabel, monitorId }: { rows: Observation
     .map((seg) => seg.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(p.t).toFixed(1)},${y(p.ms).toFixed(1)}`).join(' '))
     .join(' ')
   const hp = hover != null ? points[hover] : null
+  // Anchor the same fraction of the tooltip and the plot so even the end points stay inside the card.
+  const position = hp ? (x(hp.t) / width) * 100 : 0
   const fmt = new Intl.DateTimeFormat('en', { hour: '2-digit', minute: '2-digit', month: 'short', day: 'numeric' })
 
   function nearest(e: React.MouseEvent<SVGSVGElement>) {
     const box = e.currentTarget.getBoundingClientRect()
-    const px = ((e.clientX - box.left) / box.width) * W
+    const px = ((e.clientX - box.left) / box.width) * width
     let best = 0
     for (let i = 1; i < points.length; i++) if (Math.abs(x(points[i].t) - px) < Math.abs(x(points[best].t) - px)) best = i
     setHover(best)
   }
 
   return (
-    <figure className="space-y-2">
+    <figure className="space-y-2 wrap-anywhere">
       <figcaption id={titleId} className="text-muted-foreground text-xs">
         Latency in milliseconds (ms) by check, as checked by {nodeLabel}. Loaded checks only.
       </figcaption>
-      <div className="relative">
+      <div ref={measure} className="relative">
         <svg
-          viewBox={`0 0 ${W} ${H}`}
-          className="h-auto w-full"
+          viewBox={`0 0 ${width} ${H}`}
+          height={H}
+          className="w-full"
           role="img"
           aria-labelledby={titleId}
           aria-describedby={`${titleId}-s`}
@@ -86,16 +99,16 @@ export function LatencyChart({ rows, nodeLabel, monitorId }: { rows: Observation
         >
           {ticks.map((v) => (
             <g key={v}>
-              <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} stroke="var(--border)" strokeWidth={1} />
-              <text x={PAD.l - 6} y={y(v)} textAnchor="end" dominantBaseline="middle" fontSize={11} fill="var(--muted-foreground)">
+              <line x1={PAD.l} x2={width - PAD.r} y1={y(v)} y2={y(v)} stroke="var(--border)" strokeWidth={1} />
+              <text x={PAD.l - 6} y={y(v)} textAnchor="end" dominantBaseline="middle" fontSize={12} fill="var(--muted-foreground)">
                 {v}
               </text>
             </g>
           ))}
-          <text x={PAD.l} y={H - 6} fontSize={11} fill="var(--muted-foreground)">
+          <text x={width < 320 ? 0 : PAD.l} y={H - 6} fontSize={12} fill="var(--muted-foreground)">
             {fmt.format(t0)}
           </text>
-          <text x={W - PAD.r} y={H - 6} textAnchor="end" fontSize={11} fill="var(--muted-foreground)">
+          <text x={width - PAD.r} y={H - 6} textAnchor="end" fontSize={12} fill="var(--muted-foreground)">
             {fmt.format(t1)}
           </text>
           <path d={path} fill="none" stroke="var(--chart-2)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
@@ -139,23 +152,23 @@ export function LatencyChart({ rows, nodeLabel, monitorId }: { rows: Observation
         </svg>
         {hp && (
           <div
-            className="bg-popover text-popover-foreground pointer-events-none absolute top-0 rounded-md border px-2 py-1 text-xs shadow-sm"
-            style={{ left: `${(x(hp.t) / W) * 100}%`, transform: 'translateX(-50%)' }}
+            className="pointer-events-none absolute top-0 w-max max-w-full rounded-md border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-sm"
+            style={{ left: `${position}%`, transform: `translateX(-${position}%)` }}
           >
-            {fmt.format(hp.t)}: {hp.ms != null ? `${hp.ms} ms` : 'no latency recorded'}{hp.down ? ' (down)' : ''}
+            {fmt.format(hp.t)}: {hp.ms != null ? formatLatency(hp.ms) : 'no latency recorded'}{hp.down ? ' (down)' : ''}
           </div>
         )}
       </div>
       <p id={`${titleId}-s`} data-testid="latency-summary" className="text-sm">
         {summary}
       </p>
-      <p className="text-muted-foreground flex items-center gap-3 text-xs">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
           <span className="inline-block h-0.5 w-4" style={{ background: 'var(--chart-2)' }} />
           latency
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="inline-block size-2 rounded-full" style={{ background: 'var(--destructive)' }} />
+          <span className="inline-block size-2 shrink-0 rounded-full" style={{ background: 'var(--destructive)' }} />
           down check (a tick on the axis when no latency was recorded)
         </span>
       </p>

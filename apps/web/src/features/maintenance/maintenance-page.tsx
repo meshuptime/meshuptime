@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { can, sessionQuery } from '@/auth/session'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { ConsolePageHeader } from '@/components/console-page-header'
 import { CursorTable, type CursorColumn } from '@/components/cursor-table'
 import { LocalTime } from '@/components/local-time'
 import { ProblemNotice } from '@/components/problem-notice'
@@ -51,7 +52,7 @@ export function MaintenancePage() {
             to="/incidents/$id"
             params={{ id: row.original.id }}
             title={row.original.title ?? undefined}
-            className="block max-w-xs truncate font-medium hover:underline"
+            className="block min-w-36 max-w-xs font-medium whitespace-normal wrap-anywhere hover:underline"
           >
             {row.original.title ?? row.original.id.slice(0, 8)}
           </Link>
@@ -64,7 +65,7 @@ export function MaintenancePage() {
           const w = row.original.window
           if (!w) return <span className="text-muted-foreground">—</span>
           return (
-            <span className="text-sm whitespace-nowrap">
+            <span className="block min-w-48 max-w-60 text-sm whitespace-normal">
               <LocalTime iso={w.starts_at} /> to <LocalTime iso={w.ends_at} />
             </span>
           )
@@ -130,16 +131,13 @@ export function MaintenancePage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        <p className="text-muted-foreground text-sm">
-          While a window is in progress its monitors read as maintenance and open no automatic incidents.
-        </p>
-        {canForm && (
-          <Button className="ml-auto" onClick={() => setScheduling(true)}>
-            Schedule maintenance
-          </Button>
+      <ConsolePageHeader
+        title="Maintenance"
+        description="While a window is in progress its monitors read as maintenance and open no automatic incidents."
+        actions={canForm && (
+          <Button onClick={() => setScheduling(true)}>Schedule maintenance</Button>
         )}
-      </div>
+      />
       {isMaintenanceEnded(actionError) ? (
         <MaintenanceEndedNotice />
       ) : (

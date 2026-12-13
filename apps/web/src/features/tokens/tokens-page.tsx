@@ -11,6 +11,7 @@ import { formatRelative } from '@/lib/format'
 import { NewTokenDialog } from '@/features/account/new-token-dialog'
 import { mintOnce } from '@/features/account/queries'
 import { SCOPES } from '@/features/account/scopes'
+import { TokenScopes } from '@/features/account/token-scopes'
 import { NativeSelect } from '@/components/ui/native-select'
 import { Label } from '@/components/ui/label'
 import {
@@ -48,7 +49,7 @@ function bootstrapSourceNote(name: string | undefined) {
 /** The owner as the API names it (`user_label`, the current username; present only with users:read), with the id. */
 function Owner({ id, label }: { id: string; label?: string | null }) {
   return (
-    <div>
+    <div className="min-w-40 max-w-xs whitespace-normal wrap-anywhere">
       <span className="font-mono text-xs">{id}</span>
       {label && label !== id && <div className="text-muted-foreground text-xs">{label}</div>}
     </div>
@@ -92,7 +93,11 @@ export function TokensPage() {
             <span className="text-muted-foreground">—</span>
           ),
       },
-      { id: 'name', header: 'Name', cell: ({ row }) => <span className="font-medium">{row.original.name}</span> },
+      {
+        id: 'name',
+        header: 'Name',
+        cell: ({ row }) => <span className="block min-w-32 max-w-xs font-medium whitespace-normal wrap-anywhere">{row.original.name}</span>,
+      },
       {
         id: 'scopes',
         header: 'Scopes',
@@ -100,16 +105,10 @@ export function TokensPage() {
           row.original.kind === 'bootstrap' ? (
             <div className="space-y-1">
               <Badge variant="outline">Full admin (bootstrap)</Badge>
-              <p className="text-muted-foreground max-w-xs text-xs">{BOOTSTRAP_NOTE}</p>
+              <p className="max-w-xs text-xs whitespace-normal text-muted-foreground">{BOOTSTRAP_NOTE}</p>
             </div>
           ) : (
-            <div className="flex flex-wrap gap-1">
-              {row.original.scopes.map((s) => (
-                <Badge key={s} variant="outline" className="font-mono">
-                  {s}
-                </Badge>
-              ))}
-            </div>
+            <TokenScopes scopes={row.original.scopes} />
           ),
       },
       {

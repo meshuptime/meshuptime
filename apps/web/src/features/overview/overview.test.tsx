@@ -378,7 +378,7 @@ describe('Overview', () => {
     expect(screen.getByText('suspect')).toBeInTheDocument()
     expect(screen.getByTestId('repl-gaps')).toHaveTextContent('2')
     expect(screen.getByTestId('repl-queue')).toHaveTextContent('7')
-    expect(screen.getByTestId('repl-lag')).toHaveTextContent('0.5')
+    expect(screen.getByTestId('repl-lag')).toHaveTextContent('500 ms')
     expect(screen.queryByText(/quantum|PQ/i)).toBeNull()
   })
 
@@ -392,18 +392,19 @@ describe('Overview', () => {
     expect(screen.queryByText('Mesh is down')).not.toBeInTheDocument()
   })
 
-  it('does not bury a down peer beyond the abbreviated mesh list', async () => {
+  it('prioritizes a down peer and distinguishes it from a namesake outside the abbreviated list', async () => {
     mockAll(['mesh:read'])
     server.use(http.get('/api/v1/mesh', () => HttpResponse.json({
       local_node_id: 'n0', local_isolated: false,
       peers: [
         ...Array.from({ length: 6 }, (_, i) => peer(`n${i}`, `Online node ${i}`, i ? 'alive' : 'self')),
-        peer('n6', 'Down node', 'down'),
+        peer('n6', 'Online node 5', 'down'),
       ],
     })))
     await renderApp('/')
     const mesh = await screen.findByRole('region', { name: 'Mesh' })
-    expect(await within(mesh).findByText('Down node')).toBeInTheDocument()
+    expect(await within(mesh).findByText('Online node 5 · n6')).toBeInTheDocument()
+    expect(within(mesh).queryByText('Online node 5 · n5')).not.toBeInTheDocument()
     expect(within(mesh).getAllByRole('listitem')).toHaveLength(5)
     expect(within(mesh).getByRole('link', { name: 'View mesh' })).toHaveAttribute('href', '/mesh')
   })

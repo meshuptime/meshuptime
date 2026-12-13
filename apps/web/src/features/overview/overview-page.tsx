@@ -6,7 +6,7 @@ import type { components } from '@/api/schema'
 import { can, sessionQuery, type Scope } from '@/auth/session'
 import { ConsolePageHeader } from '@/components/console-page-header'
 import { LivenessBadge } from '@/components/liveness-badge'
-import { Stat } from '@/components/stat'
+import { Stat, StatGrid } from '@/components/stat'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { announcementsSummaryQuery } from '@/features/announcements/queries'
@@ -14,7 +14,8 @@ import { OverallBadge } from '@/features/status-pages/overall'
 import { statusPagesSummaryQuery } from '@/features/status-pages/queries'
 import { OVERALLS } from '@/features/status-pages/search'
 import { healthQuery } from '@/features/system/queries'
-import { formatDuration, formatRelative } from '@/lib/format'
+import { formatDuration, formatLag, formatRelative } from '@/lib/format'
+import { nodeLabeler } from '@/lib/node-labels'
 import { cn } from '@/lib/utils'
 import { EmptyState, OverviewLink, overviewLink, Panel, QueryBody } from './overview-panel'
 import { meshQuery, recentAuditQuery } from './queries'
@@ -77,6 +78,7 @@ function MeshPanel({ query, health }: { query: UseQueryResult<MeshResult>; healt
     if (peer.liveness === 'unknown') return 2
     return peer.id === mesh?.local_node_id ? 3 : 4
   }
+  const label = nodeLabeler(mesh?.peers ?? [])
   const peers = mesh?.peers.toSorted((a, b) => peerPriority(a) - peerPriority(b)).slice(0, 5)
   return (
     <Panel title="Mesh" level={3} grouped action={<OverviewLink to="/mesh">View mesh</OverviewLink>}>
@@ -87,9 +89,9 @@ function MeshPanel({ query, health }: { query: UseQueryResult<MeshResult>; healt
               <ul className="divide-y divide-foreground/10">
                 {peers.map((p) => (
                   <li key={p.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                    <span className="min-w-0 wrap-anywhere">
-                      <span className="font-medium">{p.name}</span>
-                      {p.region && <span className="ml-2 text-xs text-muted-foreground">{p.region}</span>}
+                    <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 wrap-anywhere">
+                      <span className="font-medium" title={p.id}>{label(p.id)}</span>
+                      {p.region && <span className="text-xs text-muted-foreground">{p.region}</span>}
                     </span>
                     <LivenessBadge liveness={p.liveness} />
                   </li>
@@ -98,11 +100,11 @@ function MeshPanel({ query, health }: { query: UseQueryResult<MeshResult>; healt
             ) : <p className="text-sm text-muted-foreground">No mesh members reported.</p>}
             {mesh.peers.length > 5 && <p className="text-xs text-muted-foreground">Showing 5 of {mesh.peers.length} reported members.</p>}
             {repl ? (
-              <div className="grid grid-cols-2 gap-3 border-t border-foreground/10 pt-3 @xs:grid-cols-3">
-                <Stat label="Replication lag p99" value={repl.p99_lag_seconds == null ? '—' : `${repl.p99_lag_seconds} s`} id="repl-lag" />
+              <StatGrid className="border-t border-foreground/10 pt-3">
+                <Stat label="Replication lag p99" value={formatLag(repl.p99_lag_seconds)} id="repl-lag" />
                 <Stat label="Gaps" value={repl.gaps ?? '—'} id="repl-gaps" />
                 <Stat label="Queue" value={repl.queue_size ?? '—'} id="repl-queue" />
-              </div>
+              </StatGrid>
             ) : <p className="text-xs text-muted-foreground">No replication metrics reported.</p>}
           </div>
         )}
@@ -119,7 +121,7 @@ function StatusPagesPanel() {
       <QueryBody query={q} label="Status page counts">
         {s && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 @sm:grid-cols-3 @lg:grid-cols-5">
+            <StatGrid compact>
               <Stat label="Published" value={s.published} id="sp-card-published" />
               <Stat label="Drafts" value={s.drafts} id="sp-card-drafts" />
               <Link to="/status-pages" search={{ conflicted: true }} className={cn(overviewLink, 'min-h-11')}>
@@ -127,7 +129,7 @@ function StatusPagesPanel() {
               </Link>
               <Stat label="With problems" value={s.with_problems} id="sp-card-problems" />
               <Stat label="Limit" value={s.max} id="sp-card-max" />
-            </div>
+            </StatGrid>
             <ul className="flex flex-wrap gap-x-3 gap-y-2">
               {OVERALLS.map((o) => (
                 <li key={o} className="flex items-center gap-1.5 text-sm">
@@ -161,13 +163,13 @@ function AnnouncementsPanel() {
     <Panel level={3} grouped title={<Link to="/announcements" className={overviewLink}>Announcements</Link>}>
       <QueryBody query={q} label="Announcement counts">
         {s && (
-          <div className="grid grid-cols-3 gap-2">
+          <StatGrid compact>
             {ANNOUNCEMENT_STATES.map(({ state, label }) => (
               <Link key={state} to="/announcements" search={{ state: [state] }} className={cn(overviewLink, 'min-h-11')}>
                 <Stat label={label} value={s[state]} id={`an-card-${state}`} />
               </Link>
             ))}
-          </div>
+          </StatGrid>
         )}
       </QueryBody>
     </Panel>

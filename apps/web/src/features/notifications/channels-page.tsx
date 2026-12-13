@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { can, sessionQuery } from '@/auth/session'
+import { ConsolePageHeader } from '@/components/console-page-header'
 import { CursorTable, type CursorColumn } from '@/components/cursor-table'
 import { LocalTime } from '@/components/local-time'
 import { Button } from '@/components/ui/button'
@@ -26,7 +27,7 @@ export function ChannelsPage() {
             to="/notifications/channels/$id"
             params={{ id: row.original.id }}
             title={row.original.name}
-            className="block max-w-xs truncate font-medium hover:underline"
+            className="block min-w-36 max-w-xs font-medium whitespace-normal wrap-anywhere hover:underline"
           >
             {row.original.name}
           </Link>
@@ -60,19 +61,16 @@ export function ChannelsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        <p className="text-muted-foreground text-sm">
-          Where notifications go. Secrets are never stored here: channels name the secret each delivering node holds.
-        </p>
-        <Link to="/notifications" className="ml-auto text-sm whitespace-nowrap underline">
-          View delivery log
-        </Link>
-        {canWrite && (
-          <Button onClick={() => setCreating(true)}>
-            New channel
-          </Button>
-        )}
-      </div>
+      <ConsolePageHeader
+        title="Channels"
+        description="Where notifications go. Secrets are never stored here: channels name the secret each delivering node holds."
+        actions={
+          <>
+            <Link to="/notifications" className="inline-flex items-center text-sm underline">View delivery log</Link>
+            {canWrite && <Button onClick={() => setCreating(true)}>New channel</Button>}
+          </>
+        }
+      />
       <CursorTable columns={columns} query={query} empty="No notification channels yet." />
       {canWrite && creating && (
         <ChannelDialog

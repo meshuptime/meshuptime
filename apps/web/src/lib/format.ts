@@ -57,3 +57,20 @@ export function formatDuration(seconds: number): string {
   if (m > 0) return s > 0 ? `${m}m ${s}s` : `${m}m`
   return `${s}s`
 }
+
+const lagNumber = new Intl.NumberFormat('en', { maximumFractionDigits: 2 })
+
+/** Transport lag is fractional seconds. Keep tiny nonzero readings distinct from zero and missing samples. */
+export function formatLag(seconds: number | null | undefined): string {
+  if (seconds == null || !Number.isFinite(seconds)) return '—'
+  if (seconds < 0) return `−${formatLag(-seconds)}`
+  if (seconds > 0 && seconds < 0.00001) return '<0.01\u00a0ms'
+  if (seconds < 1) return `${lagNumber.format(seconds * 1000)}\u00a0ms`
+  if (seconds < 60) return `${lagNumber.format(seconds)}\u00a0s`
+  return formatDuration(seconds).replace(' ', '\u00a0')
+}
+
+/** Probe latency is already an integer in milliseconds. */
+export function formatLatency(ms: number | null | undefined): string {
+  return ms == null ? '—' : `${ms}\u00a0ms`
+}

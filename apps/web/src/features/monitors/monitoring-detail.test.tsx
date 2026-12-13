@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetApiForTests } from '@/api/client'
 import { sessionStore } from '@/api/session-store'
 import { renderApp } from '../../../test/app'
-import { ID, mockSession, monitor, problem, READ, rev, spec, WRITE } from '../../../test/monitors'
+import { ID, mockSession, monitor, node, NODE_A, NODE_B, NODE_C, problem, READ, rev, schedule, spec, WRITE } from '../../../test/monitors'
 import { server } from '../../../test/msw'
 
 const URL_ = `/api/v1/monitors/${ID}`
@@ -231,12 +231,18 @@ describe('down checks without latency', () => {
 })
 
 describe('node names', () => {
-  it('does not read the nodes list without nodes:read', async () => {
+  it('distinguishes ranked names and falls back to an unranked owner’s ID without nodes:read', async () => {
     let nodesCalls = 0
-    mockBase([http.get('/api/v1/nodes', () => { nodesCalls++; return HttpResponse.json({ items: [] }) })])
+    mockBase([
+      http.get('/api/v1/nodes', () => { nodesCalls++; return HttpResponse.json({ items: [] }) }),
+      http.get(`${URL_}/schedule`, () => HttpResponse.json(schedule({ rank: [node(NODE_A, 'edge'), node(NODE_C, 'edge')] }))),
+    ])
     mockSession(READ)
     await renderApp(`/monitors/${ID}`)
-    await card('Uptime')
+    const windows = await screen.findByRole('region', { name: 'Upcoming check windows' })
+    expect(windows).toHaveTextContent('edge · 000000a1')
+    expect(windows).toHaveTextContent('edge · 000000c3')
+    expect(windows).toHaveTextContent(NODE_B)
     expect(nodesCalls).toBe(0)
   })
 })

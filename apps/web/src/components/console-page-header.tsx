@@ -37,13 +37,26 @@ export function ConsolePageHeader({
           </div>
           {description && <p className="max-w-prose text-sm text-muted-foreground">{description}</p>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2 max-md:*:min-h-11">{actions}</div>}
       </div>
     </header>
   )
 }
 
-export function ConsoleBackLink({ to, search, children }: Pick<LinkProps, 'search'> & { to: '/nodes' | '/incidents' | '/monitors'; children: ReactNode }) {
+/** Actions wrap as a group before they can squeeze out the record title. */
+export function DetailHeader({ title, meta, actions }: { title: string; meta: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <h2 className="min-w-0 text-lg font-semibold wrap-anywhere">{title}</h2>
+        {meta}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2 max-md:*:min-h-11">{actions}</div>}
+    </div>
+  )
+}
+
+export function ConsoleBackLink({ to, search, children }: Pick<LinkProps, 'search'> & { to: '/nodes' | '/incidents' | '/monitors' | '/users'; children: ReactNode }) {
   return (
     <Link to={to} search={search} className="inline-flex min-h-8 items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:min-h-11">
       <ArrowLeftIcon aria-hidden className="size-4" />

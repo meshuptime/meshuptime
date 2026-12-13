@@ -21,12 +21,16 @@ const columns: CursorColumn<UserDto>[] = [
     id: 'username',
     header: 'User',
     cell: ({ row }) => (
-      <Link to="/users/$id" params={{ id: row.original.id }} className="font-medium hover:underline">
+      <Link to="/users/$id" params={{ id: row.original.id }} className="block min-w-36 max-w-xs font-medium whitespace-normal wrap-anywhere hover:underline">
         {userLabel(row.original)}
       </Link>
     ),
   },
-  { id: 'display_name', header: 'Display name', cell: ({ row }) => row.original.display_name ?? '—' },
+  {
+    id: 'display_name',
+    header: 'Display name',
+    cell: ({ row }) => <span className="block min-w-32 max-w-xs whitespace-normal wrap-anywhere">{row.original.display_name ?? '—'}</span>,
+  },
   { id: 'role', header: 'Role', cell: ({ row }) => row.original.role ?? '—' },
   { id: 'status', header: 'Status', cell: ({ row }) => <StatusBadge status={row.original.status} /> },
   { id: 'created', header: 'Created', cell: ({ row }) => formatRelative(row.original.created_at) },

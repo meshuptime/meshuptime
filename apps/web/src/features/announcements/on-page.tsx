@@ -23,7 +23,7 @@ function Items({ pageId }: { pageId: string }) {
               <Link
                 to="/announcements/$id"
                 params={{ id: a.id }}
-                className="min-w-0 flex-1 truncate font-medium hover:underline"
+                className="min-w-0 flex-auto font-medium wrap-anywhere hover:underline"
                 title={a.title}
               >
                 {a.title}

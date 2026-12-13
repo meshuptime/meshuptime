@@ -20,11 +20,11 @@ const label = (i: IncidentResponse, monitorId: string, monitorName: string) =>
 
 function Row({ i, monitorId, monitorName }: { i: IncidentResponse; monitorId: string; monitorName: string }) {
   return (
-    <li className="flex items-center justify-between gap-3 py-1.5 text-sm">
-      <Link to="/incidents/$id" params={{ id: i.id }} className="truncate font-medium hover:underline">
+    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2 text-sm">
+      <Link to="/incidents/$id" params={{ id: i.id }} className="min-w-0 font-medium wrap-anywhere hover:underline">
         {label(i, monitorId, monitorName)}
       </Link>
-      <span className="flex shrink-0 items-center gap-2">
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         {i.kind === 'maintenance' ? (
           <MaintenanceStatus i={i} />
         ) : (
