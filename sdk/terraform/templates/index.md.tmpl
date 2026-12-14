@@ -10,8 +10,10 @@ description: |-
 
 ## Installation
 
-The provider is not on a public registry yet. Build it from source and point Terraform or
-OpenTofu at the binary with `dev_overrides`; the repository README has the steps.
+Use `meshuptime/meshuptime` as the provider source and run `tofu init`. OpenTofu installs the
+signed provider from the public OpenTofu Registry; no development override is needed.
+
+For local development, see [building from source](https://github.com/meshuptime/meshuptime/tree/main/sdk/terraform#building-from-source).
 
 ## Example Usage
 
