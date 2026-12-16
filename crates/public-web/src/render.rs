@@ -68,7 +68,11 @@ pub const REQUIRED_TEMPLATES: [&str; 5] = [
 /// The statuses an error page is rendered for, all at startup.
 pub const ERROR_STATUSES: [u16; 5] = [404, 405, 429, 500, 503];
 
-const EMBEDDED_TEMPLATES: [(&str, &str); 6] = [
+const EMBEDDED_TEMPLATES: [(&str, &str); 7] = [
+    (
+        "event.html",
+        include_str!("../theme/default/templates/event.html"),
+    ),
     (
         "incident.html",
         include_str!("../theme/default/templates/incident.html"),
@@ -521,6 +525,17 @@ fn datetime_filter(value: &str) -> Result<String, Error> {
     strftime(value, "%-d %b %Y, %H:%M UTC")
 }
 
+/// Short label for a UTC day on the uptime chart.
+fn short_date_filter(value: &str) -> Result<String, Error> {
+    let date = value.parse::<jiff::civil::Date>().map_err(|e| {
+        Error::new(
+            ErrorKind::InvalidOperation,
+            format!("not a date: {value}: {e}"),
+        )
+    })?;
+    Ok(date.strftime("%-d %b").to_string())
+}
+
 /// `2026-12-07T14:03:00Z`.
 fn rfc3339_filter(value: &str) -> Result<String, Error> {
     Ok(format!("{:.0}", timestamp(value)?))
@@ -566,6 +581,7 @@ fn environment() -> Environment<'static> {
     env.set_undefined_behavior(UndefinedBehavior::Strict);
     env.set_fuel(Some(FUEL));
     env.add_filter("datetime", datetime_filter);
+    env.add_filter("short_date", short_date_filter);
     env.add_filter("rfc3339", rfc3339_filter);
     env.add_filter("rfc822", rfc822_filter);
     env.add_filter("paragraphs", paragraphs_filter);

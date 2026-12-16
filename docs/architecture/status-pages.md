@@ -20,6 +20,10 @@ on published pages covering the affected components. Keep internal notes elsewhe
 probe errors, monitor ids, credentials and node identities are not part of the public model.
 Feeds contain up to 50 items from 90 days; the detail route shows up to 100 public updates.
 Uptime bars use confirmed incident history, exclude maintenance and roll at minute boundaries.
+The default theme shows the newest update for ongoing incidents and maintenance above the service
+list. Open the earlier updates in place or follow the title to the full timeline. Hover over an
+uptime bar to inspect one day, or select the chart with a tap, click or keyboard to see the daily
+table in UTC. Set `uptime_days` to `0` to omit both the chart and table.
 
 Create announcements with `POST /api/v1/announcements`. Choose `pages: "all"` or specific
 page ids, and optionally `starts_at` and `ends_at`. Draft, scheduled, active and expired
@@ -78,21 +82,23 @@ published domain returns 200. Persist Caddy's certificate storage.
 Cache public HTML, summaries, incident pages and feeds by host, path and `Accept-Encoding`.
 Respect `Cache-Control`, `Vary` and weak ETags. Public JSON and feeds allow cross-origin reads.
 Do not buffer or cache `text/event-stream`. The first frame carries the current status digest;
-on a changed digest the embedded script refetches the same page. There are no event ids or
-replay. Disabling live mode removes the script and stream, leaving a 60-second meta refresh.
+on a changed digest the embedded script refetches the same page. The default theme keeps open
+timelines and daily history tables expanded across live updates. There are no event ids or replay.
+Disabling live mode removes the script and stream, leaving a 60-second meta refresh.
 Cache versioned `/_assets/` URLs for a year. During a rolling theme or binary upgrade a
 different node can briefly lack an older asset: use a shared edge asset cache or keep traffic
 on matching versions until both HTML and asset requests have turned over.
 
 The theme is read once from `templates/` and `assets/`. Replace `page.html`, `incident.html`,
 `error.html`, `feed.rss.xml` or `feed.atom.xml` by name, or override their shared `base.html`.
+The default overview and detail templates share `event.html` for incidents and maintenance.
 The page context includes `page`, `summary`, `urls`, `theme`, `preview` and `live`; detail and
 feed templates also get their public incident or feed context. Use the embedded templates
-as examples. Filters include `paragraphs`, `datetime`, `rfc3339` and `rfc822`. HTML and XML
-are escaped; unknown values and runaway templates fail validation. Overrides can supply CSS,
-images, fonts and text, but cannot replace `live.js`. ConfigMap projection links must resolve
-inside the mounted theme. Limits: 200 files, 2 MiB per file, 10 MiB total, and 2,000,000 fuel
-per render. Restart to change the theme.
+as examples. Filters include `paragraphs`, `datetime`, `short_date` (UTC day to `7 Dec`),
+`rfc3339` and `rfc822`. HTML and XML are escaped; unknown values and runaway templates fail
+validation. Overrides can supply CSS, images, fonts and text, but cannot replace `live.js`.
+ConfigMap projection links must resolve inside the mounted theme. Limits: 200 files, 2 MiB per
+file, 10 MiB total, and 2,000,000 fuel per render. Restart to change the theme.
 
 See [ADR-0025](../adr/0025-status-pages-and-announcements.md) for conflict, notification
 and version-skew decisions, and [live events](events.md) for admin subscriptions.

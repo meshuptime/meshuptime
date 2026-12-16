@@ -7,6 +7,10 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- Public status pages highlight active incidents and maintenance, with expandable updates,
+  mobile-friendly uptime charts and daily history available by keyboard or touch.
+  The footer links to [meshuptime](https://www.meshuptime.dev/).
+
 - Release tags publish Linux amd64 and arm64 images to GHCR and a matching digest-pinned Helm chart.
   Releases check all five version tags against the published digests without a registry login before native pulls.
   [GitHub Releases](https://github.com/meshuptime/meshuptime/releases) lists the published versions.
