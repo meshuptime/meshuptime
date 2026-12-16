@@ -1,0 +1,54 @@
+{# Render updates in place: capturing long operator messages in macros costs extra fuel.
+   The summary separates maintenance windows; the detail route uses a common event shape. #}
+{% set window = event.kind == "maintenance" if detail else event.phase is defined %}
+{% set status = event.phase if window and not detail else event.status %}
+{% set start = event.starts_at if window and not detail else event.started_at %}
+{% set labels = {
+  "investigating": "Investigating", "identified": "Identified", "monitoring": "Monitoring",
+  "resolved": "Resolved", "reopened": "Reopened", "scheduled": "Scheduled",
+  "in_progress": "In progress", "completed": "Completed", "cancelled": "Cancelled"
+} %}
+<article class="event {% if window %}maintenance{% else %}incident{% if event.impact %} impact-{{ event.impact }}{% endif %}{% endif %} status-{{ status }}{% if detail %} detail{% endif %}"
+         id="{% if window %}maintenance{% else %}incident{% endif %}-{{ event.id }}">
+  <div class="event-heading">
+    {% if detail %}
+    <h1>{{ event.title }}</h1>
+    {% else %}
+    <h3>{% if preview %}{{ event.title }}{% else %}<a href="{{ urls.prefix }}/incidents/{{ event.id }}">{{ event.title }} <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></a>{% endif %}</h3>
+    {% endif %}
+    <span class="badge">{{ labels[status] }}</span>
+  </div>
+  <p class="meta">
+    {% if not window and event.impact %}<span>{{ event.impact|capitalize }} impact</span>{% endif %}
+    <span>{% if not window %}Started {% endif %}<time datetime="{{ start|rfc3339 }}">{{ start|datetime }}</time>
+    {% if window and event.ends_at %} to <time datetime="{{ event.ends_at|rfc3339 }}">{{ event.ends_at|datetime }}</time>{% endif %}</span>
+    {% if not window and event.resolved_at %}<span>Resolved <time datetime="{{ event.resolved_at|rfc3339 }}">{{ event.resolved_at|datetime }}</time></span>{% endif %}
+  </p>
+  {% if event.components %}<p class="affected">{% if status in ["resolved", "completed"] %}Affected{% else %}Affects{% endif %} {{ event.components|join(", ") }}</p>{% endif %}
+  {% if event.updates %}
+    {% if detail %}<h2>Updates</h2>{% endif %}
+    {# Keep the newest active update visible; on the detail page show the complete timeline. #}
+    {% set visible = event.updates|length if detail else (0 if status in ["scheduled", "resolved"] else 1) %}
+    {% for updates in [event.updates[:visible], event.updates[visible:]] %}
+    {% if updates %}
+      {% set latest = loop.first and not detail %}
+      {% if loop.last %}
+      <details class="earlier" id="updates-{{ event.id }}">
+        <summary>{{ updates|length }} {% if visible %}earlier {% endif %}update{% if updates|length != 1 %}s{% endif %}</summary>
+      {% endif %}
+      <ol class="updates" role="list">
+      {% for update in updates %}
+        <li class="update status-{{ update.status }}">
+          <p class="update-head">
+            <span class="update-status">{% if latest and update.status == status %}Latest update{% else %}{{ labels[update.status] }}{% endif %}</span>
+            <time datetime="{{ update.at|rfc3339 }}">{{ update.at|datetime }}</time>
+          </p>
+          {% if update.message %}<div class="text">{{ update.message|paragraphs }}</div>{% endif %}
+        </li>
+      {% endfor %}
+      </ol>
+      {% if loop.last %}</details>{% endif %}
+    {% endif %}
+    {% endfor %}
+  {% endif %}
+</article>

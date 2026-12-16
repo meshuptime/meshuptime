@@ -21,6 +21,14 @@ fn site(path: &str) -> PathBuf {
         .join(path)
 }
 
+fn assert_attribution(html: &str) {
+    let (_, credit) = html
+        .split_once(r#"<a class="powered" href="https://www.meshuptime.dev/">"#)
+        .expect("footer links to the MeshUptime homepage");
+    let (label, _) = credit.split_once("</a>").unwrap();
+    assert!(label.contains("Powered by meshuptime"));
+}
+
 #[test]
 fn the_default_theme_renders_the_fixture() {
     let r = Renderer::new(None).unwrap();
@@ -48,13 +56,13 @@ fn the_default_theme_renders_the_fixture() {
         r#"<meta http-equiv="refresh" content="60">"#,
         r#"<a class="brand" href="/acme">"#,
         r#"<a href="/acme/summary.json">"#,
-        "Powered by meshuptime",
         // States in words as well as colour.
         "Partial outage",
         r#"<span class="state state-outage">Outage</span>"#,
-        r#"<li class="bar level-major_outage" title="2026-12-05: Major outage, 99.998%">"#,
-        r#"<li class="bar level-no_data" title="2026-12-01: No data">"#,
-        "99.998% uptime over the last 6 days",
+        r#"data-day="2026-12-05: Major outage, 99.998%""#,
+        r#"data-day="2026-12-01: No data""#,
+        "99.998% uptime",
+        "Last 6 days",
         "Fixture incident",
         "Fixture window",
         "Upcoming maintenance",
@@ -69,6 +77,7 @@ fn the_default_theme_renders_the_fixture() {
     ] {
         assert!(html.contains(expected), "missing {expected:?} in\n{html}");
     }
+    assert_attribution(&html);
     assert!(!html.contains("Preview — not published"));
     // On its own domain, links are below `/`.
     let html = render(&r, &summary, "");
@@ -93,12 +102,74 @@ fn the_default_theme_renders_the_fixture() {
         r#"href="/api/v1/status-pages/assets/{v}/style.css""#
     )));
     assert!(!preview.contains("/_assets/"));
+    assert_attribution(&preview);
+    assert!(!preview.contains("/incidents/"));
     // Every error page renders.
     for status in [404u16, 405, 429, 500, 503] {
         let page = String::from_utf8(r.render_error(status).to_vec()).unwrap();
         assert!(page.contains(&status.to_string()), "{page}");
-        assert!(page.contains("Powered by meshuptime"));
+        assert_attribution(&page);
     }
+}
+
+#[test]
+fn active_updates_are_readable_before_history_and_without_scripts() {
+    let renderer = Renderer::new(None).unwrap();
+    let mut summary = fixture_summary();
+    summary.incidents.active[0].updates[1].message = Some("Earlier report".into());
+    let html = render(&renderer, &summary, "/status");
+    let latest = html.find("Line one").unwrap();
+    let older = html.find("Earlier report").unwrap();
+    let services = html.find("Fixture section").unwrap();
+    assert!(latest < older && older < services);
+    assert!(html[latest..older].contains("<summary>"));
+    assert!(html[older..services].contains("</details>"));
+    assert!(services < html.find("Upcoming maintenance").unwrap());
+    assert!(services < html.find("Resolved in the last 14 days").unwrap());
+    assert!(!html.contains("<script"));
+}
+
+#[test]
+fn unknown_services_do_not_receive_an_all_clear() {
+    let r = Renderer::new(None).unwrap();
+    let mut s = fixture_summary();
+    s.sections[0].components[0].state = ComponentState::Operational;
+    s.sections[0].state = ComponentState::Operational;
+    s.overall = meshuptime_domain::status::OverallState::Operational;
+    s.incidents.active.clear();
+    s.maintenance.active.clear();
+    let html = render(&r, &s, "");
+    assert!(html.contains("2 services (1 unknown)"));
+    assert!(!html.contains("All systems operational"));
+}
+
+#[test]
+fn daily_history_has_a_text_alternative_and_can_be_disabled() {
+    let r = Renderer::new(None).unwrap();
+    let mut s = fixture_summary();
+    let html = render(&r, &s, "");
+    // A single disclosure per history, not a tab stop per day. Day details are available
+    // to touch and keyboard users, not only as a hover tooltip.
+    assert_eq!(html.matches("<table").count(), 1);
+    let table = html
+        .split_once("<table")
+        .unwrap()
+        .1
+        .split_once("</table>")
+        .unwrap()
+        .0;
+    for day in &s.sections[0].components[0].uptime.as_ref().unwrap().days {
+        assert!(table.contains(&day.date));
+    }
+    for value in ["No data", "Maintenance", "Major outage", "99.998%"] {
+        assert!(table.contains(value));
+    }
+    s.page.uptime_days = 0;
+    s.sections[0].components[0].uptime = None;
+    let html = render(&r, &s, "");
+    assert!(!html.contains("<table") && !html.contains("data-day="));
+    assert!(!html.contains("Last 0 days"));
+    assert!(html.contains("Fixture plain") && html.contains("Unknown"));
 }
 
 #[test]
@@ -606,6 +677,11 @@ fn every_label_renders_under_strict_undefined() {
     ] {
         let mut s = fixture_summary();
         s.overall = overall;
+        if overall == OverallState::Operational {
+            for c in &mut s.sections[0].components {
+                c.state = ComponentState::Operational;
+            }
+        }
         let html = render(&r, &s, "/a");
         assert!(html.contains(&format!("<h1>{label}</h1>")), "{overall:?}");
     }

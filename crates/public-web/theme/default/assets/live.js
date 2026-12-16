@@ -10,6 +10,26 @@
   let queued = false
   let timer
   let polling
+  // Keep a visitor's place in a timeline or daily history when another service changes.
+  const replaceMain = (current, main) => {
+    const focused = document.activeElement
+    const positions = []
+    let focus
+    for (const old of current.querySelectorAll('details[id]')) {
+      if (!old.open && !old.contains(focused)) continue
+      const replacement = main.ownerDocument.getElementById(old.id)
+      if (replacement?.localName !== 'details') continue
+      replacement.open = old.open
+      const list = old.querySelector('.day-list')
+      const days = replacement.querySelector('.day-list')
+      if (days && list?.scrollTop) positions.push([days, list.scrollTop])
+      if (focused === list) focus = days
+      if (focused === old.querySelector('summary')) focus = replacement.querySelector('summary')
+    }
+    current.replaceWith(main)
+    for (const [days, top] of positions) days.scrollTop = top
+    focus?.focus({ preventScroll: true })
+  }
   const refresh = async () => {
     if (busy) { queued = true; return }
     busy = true
@@ -20,8 +40,9 @@
       const next = new DOMParser().parseFromString(await res.text(), 'text/html')
       const main = next.querySelector('#mu-main')
       const meta = next.querySelector('meta[name="mu-status"]')
-      if (main && meta) {
-        document.querySelector('#mu-main')?.replaceWith(main)
+      const current = document.querySelector('#mu-main')
+      if (current && main && meta) {
+        replaceMain(current, main)
         document.querySelector('meta[name="mu-status"]')?.replaceWith(meta)
         document.title = next.title
       }

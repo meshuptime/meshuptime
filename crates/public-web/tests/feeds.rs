@@ -104,8 +104,14 @@ async fn detail_is_scoped_to_the_public_page() {
     let id = Uuid::from_u128(0x3A40);
     let page = get(&router, DEFAULT_HOST, &format!("/acme/incidents/{id}")).await;
     assert_eq!(page.status, StatusCode::OK);
-    assert!(page.text().contains("Published update message"));
-    assert!(!page.text().contains("secret_probe_reason"));
+    let html = page.text();
+    let latest = html.find("Published update message").unwrap();
+    let first = html.find("Published first message").unwrap();
+    assert!(latest < first, "show the full timeline newest first");
+    assert!(!html.contains("<details"));
+    assert!(html.contains(r#"href="https://www.meshuptime.dev/""#));
+    assert!(html.contains(r#"href="/acme""#));
+    assert!(!html.contains("secret_probe_reason"));
     let unknown = get(&router, DEFAULT_HOST, "/acme/incidents/missing").await;
     assert_eq!(unknown.status, StatusCode::NOT_FOUND);
     for slug in ["unrelated", "draft"] {

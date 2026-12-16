@@ -4,12 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#101413" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f8faf9" media="(prefers-color-scheme: light)">
 {% block meta %}{% endblock %}
 <title>{% block title %}Status{% endblock %}</title>
 <link rel="stylesheet" href="{{ urls.assets }}/style.css">
 <link rel="icon" type="image/svg+xml" href="{{ urls.assets }}/favicon.svg">
 </head>
 <body>
+<a class="skip" href="#mu-main">Skip to content</a>
 {% if preview %}
 <p class="preview-banner" role="note">Preview — not published</p>
 {% endif %}
@@ -20,7 +23,10 @@
 </main>
 <footer class="footer">
 {% block footer %}{% endblock %}
-<p class="powered">Powered by meshuptime</p>
+<a class="powered" href="https://www.meshuptime.dev/">
+  <img class="mark" src="{{ urls.assets }}/mark.svg" alt="" width="22" height="22" loading="lazy">
+  Powered by meshuptime
+</a>
 </footer>
 </div>
 </body>
