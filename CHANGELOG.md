@@ -10,6 +10,9 @@ All notable changes to this project are recorded here. The format follows
 - Public status pages highlight active incidents and maintenance, with expandable updates,
   mobile-friendly uptime charts and daily history available by keyboard or touch.
   The footer links to [meshuptime](https://www.meshuptime.dev/).
+- The web image builds Caddy with `golang.org/x/net` v0.64.0 (CVE-2026-97044 and
+  CVE-2026-97047). The standalone Corrosion image upgrades Debian's `login.defs` and
+  `passwd` packages (CVE-2026-150246).
 
 - Release tags publish Linux amd64 and arm64 images to GHCR and a matching digest-pinned Helm chart.
   Releases check all five version tags against the published digests without a registry login before native pulls.

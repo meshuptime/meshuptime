@@ -33,10 +33,12 @@ FROM ${RUNTIME_IMAGE} AS runtime
 # Upgrade the copies already present in the pinned base from trixie-security.
 RUN apt-get update \
  && apt-get install --yes --no-install-recommends ca-certificates curl libzstd1 \
- && apt-get install --yes --no-install-recommends --only-upgrade libc6 libc-bin \
+ && apt-get install --yes --no-install-recommends --only-upgrade libc6 libc-bin login.defs passwd \
  && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libzstd1)" ge '1.5.7+dfsg-1+deb13u1' \
  && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libc6)" ge '2.41-12+deb13u6' \
  && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libc-bin)" ge '2.41-12+deb13u6' \
+ && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' login.defs)" ge '1:4.17.5-0+deb13u1' \
+ && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' passwd)" ge '1:4.17.5-0+deb13u1' \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin corrosion
 COPY --from=build /out/corrosion /usr/local/bin/corrosion
