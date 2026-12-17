@@ -19,7 +19,7 @@ ARG TARGETARCH
 WORKDIR /src
 RUN go mod init meshuptime.local/web-proxy && \
     go get github.com/caddyserver/caddy/v2/cmd/caddy@v2.11.9 \
-      golang.org/x/net@v0.63.0 github.com/klauspost/compress@v1.20.2 && \
+      golang.org/x/net@v0.64.0 github.com/klauspost/compress@v1.20.2 && \
     CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/caddy github.com/caddyserver/caddy/v2/cmd/caddy
 
 FROM caddy:2.11@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b AS runtime
